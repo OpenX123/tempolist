@@ -1,0 +1,80 @@
+*{box-sizing:border-box}
+:root{font:15px/1.55 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#232a38;--blue:#456fee;--muted:#7a859a}
+body,h1,h2{margin:0}
+button,input{font:inherit;color:inherit;border:0;background:none;padding:0}
+button{cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible{outline:2px solid #7b9bff;outline-offset:2px}
+svg{flex:none}
+.app{display:grid;grid-template-columns:clamp(225px,20vw,300px) 1fr;min-height:100vh;min-height:100dvh}
+aside{background:#f5f7fd;border-right:1px solid #e8ebf3;position:sticky;top:0;height:100vh;padding:32px 16px;display:flex;flex-direction:column}
+.brand,nav button,.group,header,.connection,.task,.taskTitle,.add,footer,.progress div{display:flex;align-items:center;gap:11px}
+.brand{margin:0 14px 36px;font-size:19px;font-weight:650}
+.brand b,.send,.empty span{display:grid;place-items:center;border-radius:9px;width:30px;height:30px;color:white;background:var(--blue)}
+.brand svg{stroke-width:3}
+nav button{border-radius:8px;width:100%;padding:11px 14px;text-align:left;margin:4px 0}
+nav button:hover,.task:hover{background:#f0f3fc}
+nav button[aria-current]{color:#335fe2;background:#e6ecff;font-weight:600}
+small{color:var(--muted);font-size:13px;font-weight:400}
+nav small{margin-left:auto}
+nav button[aria-current] small{color:inherit}
+.progress{margin:auto 14px 0;font-size:13px;color:var(--muted)}
+.progress div,header{justify-content:space-between}
+.progress strong{color:var(--blue)}
+progress{height:5px;width:100%;border:none;border-radius:5px;overflow:hidden;appearance:none;background:#e4e9f4}
+progress::-webkit-progress-bar{background:#e4e9f4}
+progress::-webkit-progress-value{background:var(--blue)}
+main{min-width:0;width:100%;padding:42px clamp(24px,5vw,84px) 64px;max-width:1080px;margin-inline:auto}
+h1{font-size:26px;letter-spacing:-.3px}
+.connection,.meta{font-size:13px;color:var(--muted)}
+.connection{gap:8px;padding:6px}
+.connection i{background:#edac39;border-radius:50%;width:7px;height:7px}
+.ok i{background:#23b788}
+.connection svg{width:16px;margin-left:4px}
+.meta{margin:5px 0 25px}
+.add{background:#f5f7fb;border-radius:9px;padding:8px 10px 8px 15px;margin-bottom:24px;color:#8896ac;border:1px solid transparent}
+.add:focus-within{border-color:#91acfa;background:white;color:var(--blue)}
+.add input{flex:1;outline:none;min-width:0;color:#232a38}
+.add input::placeholder{color:#8390a6}
+.send:disabled{background:#9faecc}
+section{margin-top:25px}
+.group{font-size:14px;font-weight:600;gap:7px;padding-block:6px}
+.group svg{width:16px;color:#8997b1}
+.group[aria-expanded=false] svg{transform:rotate(-90deg)}
+.task{border-radius:7px;min-height:50px;padding-inline:13px;gap:13px}
+.taskTitle{min-width:0;flex:1;text-align:left;justify-content:space-between;overflow-wrap:anywhere;padding:13px 0;border-bottom:1px solid #eef0f5}
+.taskTitle svg{opacity:0;width:16px;color:var(--muted)}
+.task:hover svg,.taskTitle:focus svg{opacity:1}
+.finished .taskTitle span{color:var(--muted);text-decoration:line-through}
+input[type=checkbox]{appearance:none;cursor:pointer;flex:none;width:17px;height:17px;border:1.6px solid #a4b0c7;border-radius:5px}
+input[type=checkbox]:checked{background:var(--blue);border-color:transparent}
+input[type=checkbox]:checked::after{content:"";display:block;border:solid white;border-width:0 2px 2px 0;width:4px;height:8px;transform:rotate(45deg);margin:1px 0 0 4px}
+.empty{text-align:center;color:var(--muted);font-size:14px;margin-top:13vh}
+.empty span{margin:16px auto;width:72px;height:72px;background:#eef3ff;color:#7495fa;border-radius:24px}
+.empty svg{width:34px;height:34px}
+p[role=alert]{background:#fff5e7;color:#815524;font-size:14px;padding:12px;overflow-wrap:anywhere;border-radius:8px}
+p button,.connection:hover{color:var(--blue)}
+dialog{border:none;width:min(420px,92vw);border-radius:15px;padding:24px;box-shadow:0 10px 44px #22364c26;color:inherit}
+dialog::backdrop{background:#20305245}
+h2{font-size:18px}
+dialog input{width:100%;padding:10px;margin:18px 0;border-radius:7px;border:1px solid #dbe0ee}
+footer{justify-content:flex-end}
+footer button{padding:7px 17px;border-radius:7px;background:#f3f5fb}
+.primary{background:var(--blue);color:white}
+@media(max-width:740px){
+.app{display:block}
+aside{position:static;height:auto;padding:15px;border:none}
+.brand{margin:2px 4px 12px;font-size:17px}
+nav{display:flex;gap:4px}
+nav button{justify-content:center;padding:8px 1px;font-size:13px;gap:5px}
+nav svg,.progress{display:none}
+nav small{margin:0}
+main{padding:21px 16px}
+h1{font-size:22px}
+.meta{margin-bottom:17px}
+.task{padding:0 7px}
+.taskTitle svg{opacity:.65}
+input{font-size:16px}
+input[type=checkbox]{width:19px;height:19px}
+input[type=checkbox]:checked::after{margin:2px 0 0 5px}
+}

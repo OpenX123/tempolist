@@ -1,0 +1,2 @@
+details:not([open])>.groupbar svg{transform:rotate(-90deg)}
+.quadrant .swipe{content-visibility:auto;contain-intrinsic-size:auto 45px}

@@ -1,0 +1,1 @@
+{ "name": "@tempolist/storage", "version": "0.1.0", "private": true, "type": "module", "exports": { ".": "./src/index.ts" }, "dependencies": { "@tempolist/domain": "workspace:*", "dexie": "^4.2.0" }, "devDependencies": { "fake-indexeddb": "^6.2.0" } }

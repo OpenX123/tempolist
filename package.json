@@ -1,0 +1,23 @@
+{
+  "name": "tempolist",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm --filter @tempolist/web dev",
+    "build": "pnpm --filter @tempolist/web build && pnpm --filter @tempolist/admin build",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^5.2.0",
+    "jsdom": "^27.4.0",
+    "typescript": "~5.9.3",
+    "vite": "^7.3.8",
+    "vitest": "^4.1.12"
+  }
+}

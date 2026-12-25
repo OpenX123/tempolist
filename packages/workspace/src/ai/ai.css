@@ -1,0 +1,11 @@
+.aiTools{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 14px;padding:0;list-style:none;font-size:13px}
+.aiTools li{background:var(--soft);border-radius:6px;padding:4px 9px}
+.aiPanel .aiChoices label,.siteForm .aiChoices label{display:flex;gap:7px;align-items:baseline;margin:0;font-size:13px;color:var(--text)}
+.siteForm .aiChoices input{display:inline;flex:none;width:auto;margin:0;padding:0}
+.siteForm .aiChoices{font-family:inherit}
+.aiPanel .aiChoices{font-family:inherit}
+.consent dl{margin:0 0 6px;font-size:14px;display:grid;gap:9px}
+.consent dt{font-size:13px;color:var(--muted)}
+.consent dd{margin:2px 0 0;overflow-wrap:anywhere}
+.consent button:disabled{opacity:.4;cursor:not-allowed}
+.consent .siteSecond+.siteNote{margin-top:12px}

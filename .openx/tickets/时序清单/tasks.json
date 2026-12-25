@@ -1,0 +1,2221 @@
+{
+  "acceptance": [
+    "ACC-01",
+    "ACC-02",
+    "ACC-03",
+    "ACC-04",
+    "ACC-05",
+    "ACC-06",
+    "LOC-01",
+    "LOC-02",
+    "LOC-03",
+    "U01",
+    "U02",
+    "ACC-07",
+    "W01",
+    "UI-01",
+    "M01",
+    "M02",
+    "UI-02",
+    "L01",
+    "LIST-01",
+    "LIST-02",
+    "A01",
+    "ADD-01",
+    "ADD-02",
+    "D01",
+    "D02",
+    "TASK-01",
+    "T01",
+    "TASK-02",
+    "TASK-03",
+    "DATE-01",
+    "R01",
+    "REC-01",
+    "V01",
+    "VIEW-01",
+    "VIEW-02",
+    "C01",
+    "CAL-01",
+    "C02",
+    "CAL-02",
+    "C03",
+    "Q01",
+    "S01",
+    "SYN-01",
+    "SYN-02",
+    "SYN-03",
+    "SYN-04",
+    "SYN-05",
+    "SYN-06",
+    "S02",
+    "S03",
+    "SYN-07",
+    "SYN-08",
+    "SYN-09",
+    "SYN-10",
+    "SYN-11",
+    "SYN-12",
+    "IMP-01",
+    "IMP-02",
+    "IMP-03",
+    "IMP-08",
+    "IMP-09",
+    "IMP-10",
+    "IMP-04",
+    "IMP-05",
+    "IMP-06",
+    "IMP-07",
+    "IMP-11",
+    "IMP-12",
+    "B01",
+    "ADM-01",
+    "ADM-02",
+    "ADM-03",
+    "B02",
+    "P01",
+    "AI-02",
+    "OAUTH-CC",
+    "OAUTH-CX",
+    "TOKEN-CC",
+    "TOKEN-CX",
+    "I01",
+    "I02",
+    "I03",
+    "AI-03",
+    "AI-01",
+    "AI-04",
+    "I04",
+    "AI-05",
+    "AI-06",
+    "AI-07",
+    "AI-08",
+    "NOT-01",
+    "NOT-02",
+    "NOT-03",
+    "NOT-04",
+    "R02",
+    "NOT-05",
+    "NOT-06",
+    "NOT-07",
+    "N01",
+    "UPD-01",
+    "UPD-02",
+    "BLD-01",
+    "DEP-01",
+    "DEP-02",
+    "DB01",
+    "DEP-03",
+    "DEP-04",
+    "DEP-05",
+    "DEP-06",
+    "PERF-01",
+    "PERF-02",
+    "PERF-03",
+    "PERF-04",
+    "PERF-05",
+    "PERF-06",
+    "FLOW-01",
+    "REL-01"
+  ],
+  "tasks": [
+    {
+      "id": "T001",
+      "title": "免登录记下第一条任务，断网重开仍能看到",
+      "phase": "P0",
+      "depends": [],
+      "covers": [
+        "LOC-01"
+      ],
+      "owns": [],
+      "supports": [
+        "LOC-01"
+      ]
+    },
+    {
+      "id": "T002",
+      "title": "空站点用一次性初始化码创建唯一所有者",
+      "phase": "P0",
+      "depends": [],
+      "covers": [
+        "ACC-01"
+      ],
+      "owns": [
+        "ACC-01"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T003",
+      "title": "在双库实验环境重现两窗同步和往返复制",
+      "phase": "P0",
+      "depends": [],
+      "covers": [
+        "S01",
+        "DB01"
+      ],
+      "owns": [
+        "S01",
+        "DB01"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T004",
+      "title": "部署者任选主库启动并重启已初始化站点",
+      "phase": "P0",
+      "depends": [
+        "T002"
+      ],
+      "covers": [
+        "DEP-01"
+      ],
+      "owns": [],
+      "supports": [
+        "DEP-01"
+      ]
+    },
+    {
+      "id": "T005",
+      "title": "在一台桌面设备离线录入并重启原生应用",
+      "phase": "P0",
+      "depends": [
+        "T001"
+      ],
+      "covers": [
+        "BLD-01",
+        "LOC-01"
+      ],
+      "owns": [],
+      "supports": [
+        "BLD-01",
+        "LOC-01"
+      ]
+    },
+    {
+      "id": "T006",
+      "title": "在 Windows 和 macOS 复现本地工作区样板",
+      "phase": "P0",
+      "depends": [
+        "T005"
+      ],
+      "covers": [
+        "BLD-01"
+      ],
+      "owns": [],
+      "supports": [
+        "BLD-01"
+      ]
+    },
+    {
+      "id": "T007",
+      "title": "在 Android 安装本地任务样板并保留首项",
+      "phase": "P0",
+      "depends": [
+        "T005"
+      ],
+      "covers": [
+        "BLD-01"
+      ],
+      "owns": [],
+      "supports": [
+        "BLD-01"
+      ]
+    },
+    {
+      "id": "T008",
+      "title": "分别启动用户端、管理入口和三端样板并核对包组成",
+      "phase": "P0",
+      "depends": [
+        "T002",
+        "T006",
+        "T007"
+      ],
+      "covers": [
+        "BLD-01"
+      ],
+      "owns": [
+        "BLD-01"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T009",
+      "title": "本地写满时保留输入并允许一次重试",
+      "phase": "P1",
+      "depends": [
+        "T001"
+      ],
+      "covers": [
+        "LOC-03"
+      ],
+      "owns": [
+        "LOC-03"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T010",
+      "title": "凭邀请码注册并用邮箱密码进入个人收集箱",
+      "phase": "P1",
+      "depends": [
+        "T001",
+        "T002"
+      ],
+      "covers": [
+        "ACC-02"
+      ],
+      "owns": [
+        "ACC-02"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T011",
+      "title": "管理员向指定用户签发一次性密码重置码",
+      "phase": "P1",
+      "depends": [
+        "T010"
+      ],
+      "covers": [
+        "ACC-03"
+      ],
+      "owns": [
+        "ACC-03"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T012",
+      "title": "已确认邮箱的用户可选择邮件找回密码",
+      "phase": "P1",
+      "depends": [
+        "T011"
+      ],
+      "covers": [
+        "ACC-04"
+      ],
+      "owns": [
+        "ACC-04"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T013",
+      "title": "登录后新增任务，重发请求仍只有一项",
+      "phase": "P1",
+      "depends": [
+        "T010"
+      ],
+      "covers": [
+        "SYN-05"
+      ],
+      "owns": [
+        "SYN-05"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T014",
+      "title": "账号离线新增和编辑，重启后只补传一次",
+      "phase": "P1",
+      "depends": [
+        "T013"
+      ],
+      "covers": [
+        "S02",
+        "ACC-07"
+      ],
+      "owns": [],
+      "supports": [
+        "S02",
+        "ACC-07"
+      ]
+    },
+    {
+      "id": "T015",
+      "title": "第二台在线设备自动看到新增、改名与完成",
+      "phase": "P1",
+      "depends": [
+        "T014"
+      ],
+      "covers": [
+        "SYN-01"
+      ],
+      "owns": [
+        "SYN-01"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T016",
+      "title": "多站点同邮箱切换不串写，离线队列只回原账号",
+      "phase": "P1",
+      "depends": [
+        "T015"
+      ],
+      "covers": [
+        "ACC-05",
+        "U02"
+      ],
+      "owns": [
+        "ACC-05",
+        "U02"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T017",
+      "title": "会话过期后用原身份恢复上传",
+      "phase": "P1",
+      "depends": [
+        "T016"
+      ],
+      "covers": [
+        "ACC-07"
+      ],
+      "owns": [
+        "ACC-07"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T018",
+      "title": "本机收到序号 42 的回执后仍能补齐序号 41",
+      "phase": "P1",
+      "depends": [
+        "T015"
+      ],
+      "covers": [
+        "SYN-03"
+      ],
+      "owns": [
+        "SYN-03"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T019",
+      "title": "写入回滚后其他设备看不到未提交的任务",
+      "phase": "P1",
+      "depends": [
+        "T015"
+      ],
+      "covers": [
+        "SYN-11"
+      ],
+      "owns": [
+        "SYN-11"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T020",
+      "title": "断线、服务重启或唤醒后自动追上最新版本",
+      "phase": "P1",
+      "depends": [
+        "T018"
+      ],
+      "covers": [
+        "SYN-10"
+      ],
+      "owns": [
+        "SYN-10"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T021",
+      "title": "多页初始化期间的增删改都能被追上",
+      "phase": "P2",
+      "depends": [
+        "T018",
+        "T049"
+      ],
+      "covers": [
+        "SYN-02"
+      ],
+      "owns": [
+        "SYN-02"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T022",
+      "title": "一批变更落盘失败时退回完整的上一版本",
+      "phase": "P2",
+      "depends": [
+        "T018",
+        "T037",
+        "T049"
+      ],
+      "covers": [
+        "SYN-04"
+      ],
+      "owns": [
+        "SYN-04"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T023",
+      "title": "两端改不同字段时自动合并且保住正在输入的草稿",
+      "phase": "P2",
+      "depends": [
+        "T049"
+      ],
+      "covers": [
+        "SYN-07"
+      ],
+      "owns": [
+        "SYN-07"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T024",
+      "title": "在两版标题之间选择并拒绝旧操作回退",
+      "phase": "P2",
+      "depends": [
+        "T023"
+      ],
+      "covers": [
+        "S03"
+      ],
+      "owns": [],
+      "supports": [
+        "S03"
+      ]
+    },
+    {
+      "id": "T025",
+      "title": "远端删除与本地编辑相遇时保留可恢复副本",
+      "phase": "P2",
+      "depends": [
+        "T024"
+      ],
+      "covers": [
+        "SYN-08"
+      ],
+      "owns": [
+        "SYN-08"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T026",
+      "title": "过期游标触发重建，未上传修改和已提交记录不丢不重",
+      "phase": "P2",
+      "depends": [
+        "T021",
+        "T024"
+      ],
+      "covers": [
+        "SYN-09"
+      ],
+      "owns": [
+        "SYN-09"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T027",
+      "title": "PostgreSQL 跨进程通知中断后仍能追赶",
+      "phase": "P1",
+      "depends": [
+        "T004",
+        "T020"
+      ],
+      "covers": [
+        "DEP-06"
+      ],
+      "owns": [
+        "DEP-06"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T028",
+      "title": "在桌面选中任务改描述和优先级，不串到上一项",
+      "phase": "P2",
+      "depends": [
+        "T001"
+      ],
+      "covers": [
+        "W01"
+      ],
+      "owns": [
+        "W01"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T029",
+      "title": "用快捷键录入和导航，中文选词不误提交",
+      "phase": "P2",
+      "depends": [
+        "T028"
+      ],
+      "covers": [
+        "UI-01"
+      ],
+      "owns": [
+        "UI-01"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T030",
+      "title": "创建自建清单并移动、置顶、放弃和重开待办",
+      "phase": "P2",
+      "depends": [
+        "T028"
+      ],
+      "covers": [
+        "TASK-01"
+      ],
+      "owns": [],
+      "supports": [
+        "TASK-01"
+      ]
+    },
+    {
+      "id": "T031",
+      "title": "选择自然日和有效时段，取消后保留原排期",
+      "phase": "P2",
+      "depends": [
+        "T028"
+      ],
+      "covers": [
+        "DATE-01"
+      ],
+      "owns": [],
+      "supports": [
+        "DATE-01"
+      ]
+    },
+    {
+      "id": "T032",
+      "title": "今天、明天和最近七天按账号自然日正确归组",
+      "phase": "P2",
+      "depends": [
+        "T030",
+        "T031",
+        "T035"
+      ],
+      "covers": [
+        "LIST-01"
+      ],
+      "owns": [
+        "LIST-01"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T033",
+      "title": "为同一任务挂多个标签并在每个入口编辑",
+      "phase": "P2",
+      "depends": [
+        "T030",
+        "T031"
+      ],
+      "covers": [
+        "L01"
+      ],
+      "owns": [
+        "L01"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T034",
+      "title": "保存组合过滤条件并在跨日后自动更新结果",
+      "phase": "P2",
+      "depends": [
+        "T032",
+        "T033"
+      ],
+      "covers": [
+        "LIST-02"
+      ],
+      "owns": [
+        "LIST-02"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T035",
+      "title": "删除到垃圾桶并按原状态恢复，永久删除需确认",
+      "phase": "P2",
+      "depends": [
+        "T028"
+      ],
+      "covers": [
+        "TASK-03",
+        "T01"
+      ],
+      "owns": [
+        "TASK-03"
+      ],
+      "supports": [
+        "T01"
+      ]
+    },
+    {
+      "id": "T036",
+      "title": "在手机新增面板取消日期后继续提交原草稿",
+      "phase": "P2",
+      "depends": [
+        "T030",
+        "T031"
+      ],
+      "covers": [
+        "M01"
+      ],
+      "owns": [
+        "M01"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T037",
+      "title": "多选任务移入垃圾桶，一次撤销恢复所有目标",
+      "phase": "P2",
+      "depends": [
+        "T035"
+      ],
+      "covers": [
+        "T01"
+      ],
+      "owns": [
+        "T01"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T038",
+      "title": "在手机滑动露出动作，长按进入多选",
+      "phase": "P2",
+      "depends": [
+        "T036",
+        "T037"
+      ],
+      "covers": [
+        "UI-02"
+      ],
+      "owns": [
+        "UI-02"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T039",
+      "title": "批量改期、移动和完成，撤销不覆盖另一端的新值",
+      "phase": "P2",
+      "depends": [
+        "T038",
+        "T022",
+        "T048"
+      ],
+      "covers": [
+        "TASK-02"
+      ],
+      "owns": [
+        "TASK-02"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T040",
+      "title": "检查项和手动进度可完成或重开任务",
+      "phase": "P2",
+      "depends": [
+        "T028"
+      ],
+      "covers": [
+        "D01"
+      ],
+      "owns": [
+        "D01"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T041",
+      "title": "从父任务逐级新建子任务并阻止第六层或成环",
+      "phase": "P2",
+      "depends": [
+        "T030",
+        "T031"
+      ],
+      "covers": [
+        "D02"
+      ],
+      "owns": [
+        "D02"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T042",
+      "title": "为任务追加评论并创建可独立编辑的副本",
+      "phase": "P2",
+      "depends": [
+        "T033",
+        "T040",
+        "T041"
+      ],
+      "covers": [
+        "TASK-01"
+      ],
+      "owns": [
+        "TASK-01"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T043",
+      "title": "为定时任务选择提醒并预览实际触发时间",
+      "phase": "P2",
+      "depends": [
+        "T031"
+      ],
+      "covers": [
+        "NOT-01"
+      ],
+      "owns": [
+        "NOT-01"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T044",
+      "title": "完成工作日重复任务时仅生成一个周一后继",
+      "phase": "P2",
+      "depends": [
+        "T040",
+        "T041"
+      ],
+      "covers": [
+        "R01"
+      ],
+      "owns": [
+        "R01"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T045",
+      "title": "按日、周、月、年推算下一次并联动清空排期",
+      "phase": "P2",
+      "depends": [
+        "T043",
+        "T044"
+      ],
+      "covers": [
+        "DATE-01",
+        "REC-01"
+      ],
+      "owns": [
+        "DATE-01"
+      ],
+      "supports": [
+        "REC-01"
+      ]
+    },
+    {
+      "id": "T046",
+      "title": "快速添加识别中文日期、区间、重复、提醒与标签",
+      "phase": "P2",
+      "depends": [
+        "T033",
+        "T045",
+        "T032"
+      ],
+      "covers": [
+        "A01",
+        "ADD-01"
+      ],
+      "owns": [
+        "A01",
+        "ADD-01"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T047",
+      "title": "用周视图与手机三日视图查看同一任务",
+      "phase": "P2",
+      "depends": [
+        "T031",
+        "T030"
+      ],
+      "covers": [
+        "CAL-01",
+        "C01"
+      ],
+      "owns": [],
+      "supports": [
+        "CAL-01",
+        "C01"
+      ]
+    },
+    {
+      "id": "T048",
+      "title": "在不同设备同步清单、标签、过滤器和任务归属",
+      "phase": "P2",
+      "depends": [
+        "T015",
+        "T034"
+      ],
+      "covers": [
+        "DEP-02"
+      ],
+      "owns": [],
+      "supports": [
+        "DEP-02"
+      ]
+    },
+    {
+      "id": "T049",
+      "title": "在另一设备读到任务详情、排期和状态变更",
+      "phase": "P2",
+      "depends": [
+        "T015",
+        "T030",
+        "T031",
+        "T035"
+      ],
+      "covers": [
+        "DEP-02"
+      ],
+      "owns": [],
+      "supports": [
+        "DEP-02"
+      ]
+    },
+    {
+      "id": "T050",
+      "title": "子任务、检查项和评论离线编辑后成组同步",
+      "phase": "P2",
+      "depends": [
+        "T049",
+        "T042"
+      ],
+      "covers": [
+        "DEP-02"
+      ],
+      "owns": [],
+      "supports": [
+        "DEP-02"
+      ]
+    },
+    {
+      "id": "T051",
+      "title": "手机和电脑同时完成同一次重复任务仍只留一个后继",
+      "phase": "P2",
+      "depends": [
+        "T050",
+        "T045",
+        "T022"
+      ],
+      "covers": [
+        "SYN-06"
+      ],
+      "owns": [
+        "SYN-06"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T052",
+      "title": "管理员修改单个用户角色并追溯变更",
+      "phase": "P3",
+      "depends": [
+        "T010"
+      ],
+      "covers": [
+        "B01"
+      ],
+      "owns": [
+        "B01"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T053",
+      "title": "批量管理账号时保护管理员本人及未选账号",
+      "phase": "P3",
+      "depends": [
+        "T052"
+      ],
+      "covers": [
+        "ADM-01",
+        "ADM-02"
+      ],
+      "owns": [
+        "ADM-01",
+        "ADM-02"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T054",
+      "title": "个人在设置中预览允许给 AI 的工具范围",
+      "phase": "P3",
+      "depends": [
+        "T010"
+      ],
+      "covers": [
+        "B02"
+      ],
+      "owns": [
+        "B02"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T055",
+      "title": "创建个人令牌并用它只读查询清单数量",
+      "phase": "P3",
+      "depends": [
+        "T054",
+        "T013"
+      ],
+      "covers": [
+        "I02",
+        "AI-01"
+      ],
+      "owns": [
+        "I02"
+      ],
+      "supports": [
+        "AI-01"
+      ]
+    },
+    {
+      "id": "T056",
+      "title": "另一台设备只能成功兑换一次配对码",
+      "phase": "P3",
+      "depends": [
+        "T055"
+      ],
+      "covers": [
+        "I03"
+      ],
+      "owns": [
+        "I03"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T057",
+      "title": "在浏览器确认或拒绝一次 AI 只读授权",
+      "phase": "P3",
+      "depends": [
+        "T055"
+      ],
+      "covers": [
+        "AI-03",
+        "OAUTH-CC",
+        "OAUTH-CX"
+      ],
+      "owns": [],
+      "supports": [
+        "AI-03",
+        "OAUTH-CC",
+        "OAUTH-CX"
+      ]
+    },
+    {
+      "id": "T058",
+      "title": "吊销 OAuth 授权后访问和刷新同时失效",
+      "phase": "P3",
+      "depends": [
+        "T057"
+      ],
+      "covers": [
+        "AI-03"
+      ],
+      "owns": [
+        "AI-03"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T059",
+      "title": "后台和个人同时收紧工具范围，缓存权限不能越界",
+      "phase": "P3",
+      "depends": [
+        "T052",
+        "T055"
+      ],
+      "covers": [
+        "AI-02"
+      ],
+      "owns": [
+        "AI-02"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T060",
+      "title": "停用账号立即断开同步并阻止后续 AI 调用",
+      "phase": "P3",
+      "depends": [
+        "T053",
+        "T055",
+        "T015"
+      ],
+      "covers": [
+        "ACC-06"
+      ],
+      "owns": [
+        "ACC-06"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T061",
+      "title": "AI 在授权范围内查询任务、详情、日程和统计",
+      "phase": "P3",
+      "depends": [
+        "T055",
+        "T048",
+        "T050"
+      ],
+      "covers": [
+        "AI-01"
+      ],
+      "owns": [],
+      "supports": [
+        "AI-01"
+      ]
+    },
+    {
+      "id": "T062",
+      "title": "AI 新建与部分改期能在另一端看到且不重复",
+      "phase": "P3",
+      "depends": [
+        "T055",
+        "T049"
+      ],
+      "covers": [
+        "AI-04"
+      ],
+      "owns": [
+        "AI-04"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T063",
+      "title": "AI 只能原子批改最多三十项白名单字段",
+      "phase": "P3",
+      "depends": [
+        "T062",
+        "T048",
+        "T022"
+      ],
+      "covers": [
+        "AI-05",
+        "I04"
+      ],
+      "owns": [
+        "AI-05"
+      ],
+      "supports": [
+        "I04"
+      ]
+    },
+    {
+      "id": "T064",
+      "title": "AI 正确完成、重开、移入垃圾桶并恢复指定任务",
+      "phase": "P3",
+      "depends": [
+        "T055",
+        "T051"
+      ],
+      "covers": [
+        "AI-06",
+        "I04"
+      ],
+      "owns": [
+        "AI-06"
+      ],
+      "supports": [
+        "I04"
+      ]
+    },
+    {
+      "id": "T065",
+      "title": "AI 按授权保存清单和标签并保留关联",
+      "phase": "P3",
+      "depends": [
+        "T055",
+        "T048"
+      ],
+      "covers": [
+        "AI-07"
+      ],
+      "owns": [
+        "AI-07"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T066",
+      "title": "完整授权列出十四个工具，受限授权只能见到所选子集",
+      "phase": "P3",
+      "depends": [
+        "T061",
+        "T063",
+        "T064",
+        "T065",
+        "T059"
+      ],
+      "covers": [
+        "AI-01",
+        "I04"
+      ],
+      "owns": [
+        "AI-01",
+        "I04"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T067",
+      "title": "管理员把 AI 降为只读后本人仍能手动编辑",
+      "phase": "P3",
+      "depends": [
+        "T059",
+        "T062"
+      ],
+      "covers": [
+        "P01"
+      ],
+      "owns": [
+        "P01"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T068",
+      "title": "控制访问凭据时长和每用户请求上限",
+      "phase": "P3",
+      "depends": [
+        "T058",
+        "T059",
+        "T062"
+      ],
+      "covers": [
+        "ADM-03"
+      ],
+      "owns": [
+        "ADM-03"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T069",
+      "title": "用户和管理员分别追溯调用且看不到敏感内容",
+      "phase": "P3",
+      "depends": [
+        "T058",
+        "T059"
+      ],
+      "covers": [
+        "AI-08"
+      ],
+      "owns": [
+        "AI-08"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T070",
+      "title": "在真实自部署 HTTPS 入口完成服务发现与只读探测",
+      "phase": "P3",
+      "depends": [
+        "T004",
+        "T057",
+        "T015"
+      ],
+      "covers": [
+        "DEP-01"
+      ],
+      "owns": [
+        "DEP-01"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T071",
+      "title": "Claude Code 通过一行配置完成用户范围 OAuth 自检",
+      "phase": "P3",
+      "depends": [
+        "T070"
+      ],
+      "covers": [
+        "OAUTH-CC"
+      ],
+      "owns": [
+        "OAUTH-CC"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T072",
+      "title": "Codex 拒绝 OAuth 后可重新授权完成自检",
+      "phase": "P3",
+      "depends": [
+        "T070"
+      ],
+      "covers": [
+        "OAUTH-CX"
+      ],
+      "owns": [
+        "OAUTH-CX"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T073",
+      "title": "同名 AI 服务重复配置时复用，冲突时停下",
+      "phase": "P3",
+      "depends": [
+        "T071",
+        "T072"
+      ],
+      "covers": [
+        "I01"
+      ],
+      "owns": [
+        "I01"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T074",
+      "title": "Claude Code 用环境变量引用个人令牌",
+      "phase": "P3",
+      "depends": [
+        "T004",
+        "T062"
+      ],
+      "covers": [
+        "TOKEN-CC"
+      ],
+      "owns": [
+        "TOKEN-CC"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T075",
+      "title": "Codex 用独立个人令牌接入并可单独吊销",
+      "phase": "P3",
+      "depends": [
+        "T004",
+        "T055"
+      ],
+      "covers": [
+        "TOKEN-CX"
+      ],
+      "owns": [
+        "TOKEN-CX"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T076",
+      "title": "同名任务在清单、日历、AI 和后台始终按账号隔离",
+      "phase": "P3",
+      "depends": [
+        "T061",
+        "T047",
+        "T052",
+        "T064"
+      ],
+      "covers": [
+        "U01"
+      ],
+      "owns": [
+        "U01"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T077",
+      "title": "所有完成入口对同一重复规则产生相同结果",
+      "phase": "P3",
+      "depends": [
+        "T039",
+        "T064"
+      ],
+      "covers": [
+        "REC-01"
+      ],
+      "owns": [
+        "REC-01"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T078",
+      "title": "按清单记住视图和七天时间线位置",
+      "phase": "P4",
+      "depends": [
+        "T047"
+      ],
+      "covers": [
+        "V01"
+      ],
+      "owns": [
+        "V01"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T079",
+      "title": "用看板分组查看和移动任务",
+      "phase": "P4",
+      "depends": [
+        "T033"
+      ],
+      "covers": [
+        "VIEW-01"
+      ],
+      "owns": [
+        "VIEW-01"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T080",
+      "title": "不用 AI 也能从今日推荐选一项加入今天",
+      "phase": "P4",
+      "depends": [
+        "T032",
+        "T045"
+      ],
+      "covers": [
+        "VIEW-02"
+      ],
+      "owns": [
+        "VIEW-02"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T081",
+      "title": "桌面日历可在日、多日、周和多周间定位",
+      "phase": "P4",
+      "depends": [
+        "T047"
+      ],
+      "covers": [
+        "CAL-01"
+      ],
+      "owns": [],
+      "supports": [
+        "CAL-01"
+      ]
+    },
+    {
+      "id": "T082",
+      "title": "在月、年和日程视图浏览任务，切换清单可见范围",
+      "phase": "P4",
+      "depends": [
+        "T047"
+      ],
+      "covers": [
+        "C01",
+        "CAL-01"
+      ],
+      "owns": [
+        "C01"
+      ],
+      "supports": [
+        "CAL-01"
+      ]
+    },
+    {
+      "id": "T083",
+      "title": "手机日历滑动翻页并在网格、时间轴和列表之间切换",
+      "phase": "P4",
+      "depends": [
+        "T082"
+      ],
+      "covers": [
+        "CAL-01"
+      ],
+      "owns": [],
+      "supports": [
+        "CAL-01"
+      ]
+    },
+    {
+      "id": "T084",
+      "title": "显示农历、配色和完成热力图，不改动任务",
+      "phase": "P4",
+      "depends": [
+        "T081",
+        "T083"
+      ],
+      "covers": [
+        "CAL-01"
+      ],
+      "owns": [
+        "CAL-01"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T085",
+      "title": "从待安排拖入日历并保持移动时段的时长",
+      "phase": "P4",
+      "depends": [
+        "T047",
+        "T043"
+      ],
+      "covers": [
+        "C02"
+      ],
+      "owns": [
+        "C02"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T086",
+      "title": "在桌面与手机拖出草稿并单独调整重叠任务",
+      "phase": "P4",
+      "depends": [
+        "T085",
+        "T036"
+      ],
+      "covers": [
+        "CAL-02"
+      ],
+      "owns": [
+        "CAL-02"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T087",
+      "title": "跨端同时改期时只保留选定时段和提醒",
+      "phase": "P4",
+      "depends": [
+        "T024",
+        "T051"
+      ],
+      "covers": [
+        "C03"
+      ],
+      "owns": [
+        "C03"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T088",
+      "title": "在四象限移动和新增任务，只改变优先级",
+      "phase": "P4",
+      "depends": [
+        "T031"
+      ],
+      "covers": [
+        "Q01"
+      ],
+      "owns": [
+        "Q01"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T089",
+      "title": "在不同入口快速创建，预填与手动修改不打架",
+      "phase": "P4",
+      "depends": [
+        "T088",
+        "T046",
+        "T047"
+      ],
+      "covers": [
+        "ADD-02"
+      ],
+      "owns": [
+        "ADD-02"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T090",
+      "title": "登录后先看迁移预览，取消不上传",
+      "phase": "P4",
+      "depends": [
+        "T010",
+        "T035",
+        "T033"
+      ],
+      "covers": [
+        "IMP-01"
+      ],
+      "owns": [
+        "IMP-01"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T091",
+      "title": "将本地任务并入已有账号，重试同一批不产生副本",
+      "phase": "P4",
+      "depends": [
+        "T090",
+        "T049"
+      ],
+      "covers": [
+        "IMP-02"
+      ],
+      "owns": [],
+      "supports": [
+        "IMP-02"
+      ]
+    },
+    {
+      "id": "T092",
+      "title": "导入同 ID 新内容时先核对双方候选",
+      "phase": "P4",
+      "depends": [
+        "T091"
+      ],
+      "covers": [
+        "IMP-03"
+      ],
+      "owns": [
+        "IMP-03"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T093",
+      "title": "同名清单与标签各自保留，过滤器仍然选中原任务",
+      "phase": "P4",
+      "depends": [
+        "T091",
+        "T048"
+      ],
+      "covers": [
+        "IMP-08"
+      ],
+      "owns": [
+        "IMP-08"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T094",
+      "title": "完整迁入状态、历史、层级和重复链",
+      "phase": "P4",
+      "depends": [
+        "T093",
+        "T051"
+      ],
+      "covers": [
+        "IMP-09"
+      ],
+      "owns": [
+        "IMP-09"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T095",
+      "title": "导出包含任务关系且排除凭据的个人备份",
+      "phase": "P4",
+      "depends": [
+        "T042",
+        "T045",
+        "T034"
+      ],
+      "covers": [
+        "IMP-07",
+        "IMP-10"
+      ],
+      "owns": [],
+      "supports": [
+        "IMP-07",
+        "IMP-10"
+      ]
+    },
+    {
+      "id": "T096",
+      "title": "在独立浏览器恢复本地备份并提前拦截损坏文件",
+      "phase": "P4",
+      "depends": [
+        "T095"
+      ],
+      "covers": [
+        "LOC-02",
+        "IMP-11"
+      ],
+      "owns": [
+        "LOC-02",
+        "IMP-11"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T097",
+      "title": "把备份导入已有账号，重放文件或空样本不会覆盖现有数据",
+      "phase": "P4",
+      "depends": [
+        "T096",
+        "T092",
+        "T094"
+      ],
+      "covers": [
+        "IMP-02",
+        "IMP-07",
+        "IMP-10"
+      ],
+      "owns": [
+        "IMP-02",
+        "IMP-07",
+        "IMP-10"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T098",
+      "title": "迁移过程中断网和重启后继续追上本地编辑",
+      "phase": "P4",
+      "depends": [
+        "T091"
+      ],
+      "covers": [
+        "IMP-04"
+      ],
+      "owns": [
+        "IMP-04"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T099",
+      "title": "迁移时另一台设备改了目标记录可选择保留新版",
+      "phase": "P4",
+      "depends": [
+        "T092"
+      ],
+      "covers": [
+        "IMP-12"
+      ],
+      "owns": [
+        "IMP-12"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T100",
+      "title": "目标回执丢失时安全核对，仅成功后切换编辑入口",
+      "phase": "P4",
+      "depends": [
+        "T098",
+        "T099",
+        "T094"
+      ],
+      "covers": [
+        "IMP-05"
+      ],
+      "owns": [
+        "IMP-05"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T101",
+      "title": "在两个不同域名间授权并完成一次迁移",
+      "phase": "P4",
+      "depends": [
+        "T100"
+      ],
+      "covers": [
+        "IMP-06"
+      ],
+      "owns": [
+        "IMP-06"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T102",
+      "title": "从隔离备份恢复 SQLite 和 PostgreSQL 正式实例",
+      "phase": "P4",
+      "depends": [
+        "T004",
+        "T051",
+        "T058",
+        "T048"
+      ],
+      "covers": [
+        "DEP-03"
+      ],
+      "owns": [
+        "DEP-03"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T103",
+      "title": "停写后在正式双库之间双向迁移并保留授权与进度",
+      "phase": "P4",
+      "depends": [
+        "T102"
+      ],
+      "covers": [
+        "DEP-04"
+      ],
+      "owns": [
+        "DEP-04"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T104",
+      "title": "新库放开写入前后都能恢复原库且保留差量",
+      "phase": "P4",
+      "depends": [
+        "T103"
+      ],
+      "covers": [
+        "DEP-05"
+      ],
+      "owns": [
+        "DEP-05"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T105",
+      "title": "四端免登录完成重复任务，离线重启后仍只生成一个后继",
+      "phase": "P5",
+      "depends": [
+        "T006",
+        "T007",
+        "T045",
+        "T047",
+        "T088"
+      ],
+      "covers": [
+        "LOC-01"
+      ],
+      "owns": [
+        "LOC-01"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T106",
+      "title": "原生账号在断网重启后恢复待发和增量",
+      "phase": "P5",
+      "depends": [
+        "T005",
+        "T020",
+        "T049"
+      ],
+      "covers": [
+        "S02"
+      ],
+      "owns": [],
+      "supports": [
+        "S02"
+      ]
+    },
+    {
+      "id": "T107",
+      "title": "协议版本不受支持时保留编辑并提示升级",
+      "phase": "P5",
+      "depends": [
+        "T106"
+      ],
+      "covers": [
+        "SYN-12"
+      ],
+      "owns": [
+        "SYN-12"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T108",
+      "title": "Android 中文键盘和系统返回逐层退出不丢草稿",
+      "phase": "P5",
+      "depends": [
+        "T007",
+        "T036"
+      ],
+      "covers": [
+        "M02"
+      ],
+      "owns": [
+        "M02"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T109",
+      "title": "Android 已收到的定时任务可离线提醒、改期和撤销",
+      "phase": "P5",
+      "depends": [
+        "T007",
+        "T043",
+        "T035",
+        "T030"
+      ],
+      "covers": [
+        "NOT-02"
+      ],
+      "owns": [],
+      "supports": [
+        "NOT-02"
+      ]
+    },
+    {
+      "id": "T110",
+      "title": "Android 重启、换时区和撤回权限后重新核对排程",
+      "phase": "P5",
+      "depends": [
+        "T109"
+      ],
+      "covers": [
+        "NOT-05"
+      ],
+      "owns": [
+        "NOT-05"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T111",
+      "title": "桌面窗口收起后托盘继续接收变更并重排提醒",
+      "phase": "P5",
+      "depends": [
+        "T106",
+        "T006",
+        "T043"
+      ],
+      "covers": [
+        "NOT-07"
+      ],
+      "owns": [
+        "NOT-07"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T112",
+      "title": "切到公司账号后私人提醒照常响并默认隐藏内容",
+      "phase": "P5",
+      "depends": [
+        "T016",
+        "T109",
+        "T111"
+      ],
+      "covers": [
+        "NOT-03",
+        "NOT-04"
+      ],
+      "owns": [
+        "NOT-03",
+        "NOT-04"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T113",
+      "title": "原生离线改期后第二端与设备通知都更新一次",
+      "phase": "P5",
+      "depends": [
+        "T109",
+        "T111",
+        "T051"
+      ],
+      "covers": [
+        "S02"
+      ],
+      "owns": [
+        "S02"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T114",
+      "title": "小米在收到新排期后断网只按新时刻提醒",
+      "phase": "P5",
+      "depends": [
+        "T110",
+        "T113"
+      ],
+      "covers": [
+        "R02"
+      ],
+      "owns": [
+        "R02"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T115",
+      "title": "手机息屏后明确同步限制并在恢复时去重补齐",
+      "phase": "P5",
+      "depends": [
+        "T109",
+        "T106"
+      ],
+      "covers": [
+        "NOT-06",
+        "NOT-02"
+      ],
+      "owns": [
+        "NOT-06",
+        "NOT-02"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T116",
+      "title": "手机与网页争改标题后 AI 也只能读到用户最终选择",
+      "phase": "P5",
+      "depends": [
+        "T024",
+        "T106",
+        "T061",
+        "T007"
+      ],
+      "covers": [
+        "S03"
+      ],
+      "owns": [
+        "S03"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T117",
+      "title": "Windows 和 macOS 可延后或确认签名更新",
+      "phase": "P5",
+      "depends": [
+        "T006"
+      ],
+      "covers": [
+        "UPD-01"
+      ],
+      "owns": [
+        "UPD-01"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T118",
+      "title": "Android 只安装匹配的更新包并允许用户取消",
+      "phase": "P5",
+      "depends": [
+        "T007"
+      ],
+      "covers": [
+        "UPD-02"
+      ],
+      "owns": [
+        "UPD-02"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T119",
+      "title": "升级、签名失败或安装中断后离线任务仍可恢复",
+      "phase": "P5",
+      "depends": [
+        "T117",
+        "T118",
+        "T113"
+      ],
+      "covers": [
+        "N01"
+      ],
+      "owns": [
+        "N01"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T120",
+      "title": "同一客户端在正式双库下得到一致业务结果",
+      "phase": "P6",
+      "depends": [
+        "T004",
+        "T097",
+        "T066",
+        "T026",
+        "T079",
+        "T025"
+      ],
+      "covers": [
+        "DEP-02"
+      ],
+      "owns": [
+        "DEP-02"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T121",
+      "title": "核对每个签名安装包体积及额外下载",
+      "phase": "P6",
+      "depends": [
+        "T117",
+        "T118",
+        "T105"
+      ],
+      "covers": [
+        "PERF-01"
+      ],
+      "owns": [
+        "PERF-01"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T122",
+      "title": "冷启动后首屏可编辑，离线也能进入任务页",
+      "phase": "P6",
+      "depends": [
+        "T117",
+        "T118",
+        "T105"
+      ],
+      "covers": [
+        "PERF-02"
+      ],
+      "owns": [
+        "PERF-02"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T123",
+      "title": "万条任务下输入、勾选和改期仍保持响应",
+      "phase": "P6",
+      "depends": [
+        "T105",
+        "T085",
+        "T029"
+      ],
+      "covers": [
+        "PERF-03"
+      ],
+      "owns": [
+        "PERF-03"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T124",
+      "title": "在线设备及时看到其他设备和 AI 的提交",
+      "phase": "P6",
+      "depends": [
+        "T113",
+        "T062"
+      ],
+      "covers": [
+        "PERF-04"
+      ],
+      "owns": [
+        "PERF-04"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T125",
+      "title": "桌面窗口和托盘空闲时降低资源占用",
+      "phase": "P6",
+      "depends": [
+        "T111",
+        "T047"
+      ],
+      "covers": [
+        "PERF-05"
+      ],
+      "owns": [
+        "PERF-05"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T126",
+      "title": "Android 息屏后无需频繁唤醒仍可恢复同步",
+      "phase": "P6",
+      "depends": [
+        "T115",
+        "T047"
+      ],
+      "covers": [
+        "PERF-06"
+      ],
+      "owns": [
+        "PERF-06"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T127",
+      "title": "从本地首项到迁入、离线改期和真实 AI 查询",
+      "phase": "P6",
+      "depends": [
+        "T100",
+        "T070",
+        "T061",
+        "T106"
+      ],
+      "covers": [
+        "FLOW-01"
+      ],
+      "owns": [
+        "FLOW-01"
+      ],
+      "supports": []
+    },
+    {
+      "id": "T128",
+      "title": "按证据决定候选版本是否允许发布",
+      "phase": "P6",
+      "depends": [
+        "T073",
+        "T074",
+        "T075",
+        "T076",
+        "T104",
+        "T114",
+        "T119",
+        "T120",
+        "T121",
+        "T122",
+        "T123",
+        "T124",
+        "T125",
+        "T126",
+        "T127"
+      ],
+      "covers": [
+        "REL-01"
+      ],
+      "owns": [
+        "REL-01"
+      ],
+      "supports": []
+    }
+  ]
+}

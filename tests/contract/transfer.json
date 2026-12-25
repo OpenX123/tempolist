@@ -1,0 +1,114 @@
+{
+  "说明": "个人数据迁移的合并规则样本，Python 与 TypeScript 共用。items 写成 [实体, ID 尾号, 与 defaults 不同的字段]，完整 ID 为 00000000-0000-4000-8000- 加 12 位尾号。",
+  "defaults": {
+    "list": { "name": "清单", "icon": "", "color": "#6589ee", "sort_order": 0 },
+    "tag": { "name": "标签", "color": "#6589ee", "sort_order": 0 },
+    "filter": { "name": "过滤器", "criteria": { "list_id": null, "tag_id": null, "priority": null, "date": null }, "sort_order": 0 },
+    "task": {
+      "list_id": null, "parent_id": null, "title": "任务", "description": "", "status": "todo", "priority": 0, "progress": 0,
+      "is_pinned": false, "is_example": false, "due_date": null, "start_time": null, "end_time": null, "timezone": "Asia/Shanghai",
+      "remind_before": null, "remind_time": null, "repeat": null, "repeat_anchor": null, "series_id": null, "prev_id": null,
+      "reschedule_count": 0, "tag_ids": [], "sort_order": 0, "completed_at": null, "deleted_at": null
+    },
+    "checklist": { "task_id": null, "title": "检查项", "is_done": false, "sort_order": 0 },
+    "comment": { "task_id": null, "body": "评论" },
+    "history": { "task_id": null, "action": "created", "detail": {} }
+  },
+  "stamp": { "created_at": "2026-12-01T00:00:00.000Z", "updated_at": "2026-12-01T00:00:00.000Z" },
+  "digests": [
+    { "item": ["tag", 1, { "name": "产品" }], "digest": "e3364c495b4f3f7c16a408b3abe7830778117f7a5c58d0f6136457a86b4dc318" },
+    { "item": ["task", 1, { "title": "交报告 “引号” 🚀", "description": "第一行\n第二行\t\\", "tag_ids": ["@2", "@1"], "progress": 35 }], "digest": "0c840405eb03d81768675881798224d086c511f0b6eee36d2c170db3483f488c" },
+    { "item": ["history", 1, { "task_id": "@9", "action": "rescheduled", "detail": { "to": ["2026-12-26", null, null], "from": ["2026-12-25", "09:00", null] } }], "digest": "ef479a3756c42c510e83663ea8bbdd9efc5c694c52b3b0e9cd98775e574ae1cb" }
+  ],
+  "digest_all": "97d01b7ccafa2fb234981dadf1370a07932d68393ef1722f4b1fc51d357c9abf",
+  "merge": [
+    {
+      "name": "异 ID 同标题任务都保留",
+      "target": [["task", 1, { "title": "周报" }]],
+      "incoming": [["task", 2, { "title": "周报" }]],
+      "actions": { "task:2": "create" }, "renames": {}
+    },
+    {
+      "name": "同 ID 同内容跳过，更新时间和排序不算内容差异",
+      "target": [["task", 1, { "title": "周报", "sort_order": 5, "updated_at": "2026-12-09T00:00:00.000Z" }]],
+      "incoming": [["task", 1, { "title": "周报" }]],
+      "actions": { "task:1": "same" }, "renames": {}
+    },
+    {
+      "name": "同 ID 异内容等待选择",
+      "target": [["task", 1, { "title": "目标版本" }], ["task", 2, { "title": "目标版本" }], ["task", 3, { "title": "目标版本" }]],
+      "incoming": [["task", 1, { "title": "导入版本", "priority": 3 }], ["task", 2, { "title": "导入版本" }], ["task", 3, { "title": "导入版本" }]],
+      "choices": { "task:2": "target", "task:3": "incoming" },
+      "actions": { "task:1": "conflict", "task:2": "keep", "task:3": "replace" },
+      "fields": { "task:1": ["priority", "title"] }, "renames": {}
+    },
+    {
+      "name": "异 ID 同名清单和标签改名，已有「（本地）」时加编号",
+      "target": [["list", 1, { "name": "工作" }], ["list", 2, { "name": "工作（本地）" }], ["tag", 1, { "name": "产品" }]],
+      "incoming": [["list", 3, { "name": "工作" }], ["list", 4, { "name": "学习" }], ["tag", 3, { "name": "产品" }]],
+      "actions": { "list:3": "create", "list:4": "create", "tag:3": "create" },
+      "renames": { "list:3": "工作（本地）2", "tag:3": "产品（本地）" }
+    },
+    {
+      "name": "改名避开同一批中的其他名称，来源内部重名不改",
+      "target": [["list", 1, { "name": "工作" }]],
+      "incoming": [["list", 2, { "name": "工作" }], ["list", 3, { "name": "工作（本地）" }], ["list", 4, { "name": "工作" }], ["list", 5, { "name": "私事" }], ["list", 6, { "name": "私事" }]],
+      "actions": { "list:2": "create", "list:3": "create", "list:4": "create", "list:5": "create", "list:6": "create" },
+      "renames": { "list:2": "工作（本地）2", "list:4": "工作（本地）3" }
+    },
+    {
+      "name": "重导时不把上次的改名当作冲突，也不再次改名",
+      "target": [["list", 1, { "name": "工作" }], ["list", 2, { "name": "工作（本地）" }]],
+      "incoming": [["list", 2, { "name": "工作" }]],
+      "seen": [["list", 2, { "name": "工作" }]],
+      "actions": { "list:2": "same" }, "renames": {}
+    },
+    {
+      "name": "改名后的清单在目标另有改动时仍需选择",
+      "target": [["list", 1, { "name": "工作" }], ["list", 2, { "name": "工作（本地）", "color": "#000000" }]],
+      "incoming": [["list", 2, { "name": "工作" }]],
+      "seen": [["list", 2, { "name": "工作" }]],
+      "actions": { "list:2": "conflict" }, "fields": { "list:2": ["color"] }, "renames": {}
+    },
+    {
+      "name": "选择导入版本时，同名清单照样改名",
+      "target": [["list", 1, { "name": "工作" }], ["list", 2, { "name": "旧名" }]],
+      "incoming": [["list", 2, { "name": "工作" }]],
+      "choices": { "list:2": "incoming" },
+      "actions": { "list:2": "replace" }, "renames": { "list:2": "工作（本地）" }
+    },
+    {
+      "name": "目标已彻底删除的内容可以从备份找回",
+      "target": [],
+      "incoming": [["task", 1, {}]],
+      "seen": [["task", 1, {}]],
+      "actions": { "task:1": "create" }, "renames": {}
+    },
+    {
+      "name": "超长名称改名后不超过上限",
+      "target": [["tag", 1, { "name": "长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长" }]],
+      "incoming": [["tag", 2, { "name": "长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长" }]],
+      "actions": { "tag:2": "create" },
+      "renames": { "tag:2": "长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长（本地）" }
+    }
+  ],
+  "broken": [
+    { "name": "父任务不存在", "items": [["task", 1, { "parent_id": "@9" }]], "code": "broken_parent" },
+    { "name": "清单不存在", "items": [["task", 1, { "list_id": "@9" }]], "code": "broken_list" },
+    { "name": "标签不存在", "items": [["tag", 1, {}], ["task", 1, { "tag_ids": ["@1", "@9"] }]], "code": "broken_tag" },
+    { "name": "过滤器指向不存在的清单", "items": [["filter", 1, { "criteria": { "list_id": "@9", "tag_id": null, "priority": null, "date": null } }]], "code": "broken_list" },
+    { "name": "检查项没有所属任务", "items": [["checklist", 1, { "task_id": "@9" }]], "code": "broken_task" },
+    { "name": "父子成环", "items": [["task", 1, { "parent_id": "@2" }], ["task", 2, { "parent_id": "@1" }]], "code": "cycle" },
+    {
+      "name": "超过五级",
+      "items": [["task", 1, {}], ["task", 2, { "parent_id": "@1" }], ["task", 3, { "parent_id": "@2" }], ["task", 4, { "parent_id": "@3" }], ["task", 5, { "parent_id": "@4" }], ["task", 6, { "parent_id": "@5" }]],
+      "code": "depth"
+    },
+    { "name": "同一 ID 出现两次", "items": [["task", 1, {}], ["task", 1, { "title": "另一个" }]], "code": "duplicate" },
+    {
+      "name": "完整的父子、清单、标签和收集箱过滤器",
+      "items": [["list", 1, {}], ["tag", 1, {}], ["filter", 1, { "criteria": { "list_id": "inbox", "tag_id": "@1", "priority": null, "date": null } }], ["task", 1, { "list_id": "@1", "tag_ids": ["@1"] }], ["task", 2, { "parent_id": "@1" }], ["comment", 1, { "task_id": "@2" }]],
+      "code": null
+    }
+  ]
+}

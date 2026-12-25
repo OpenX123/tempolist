@@ -1,0 +1,41 @@
+name: tempolist
+services:
+  app:
+    image: tempolist:latest
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-sqlite+aiosqlite:////data/tempolist.db}
+      PUBLIC_URL: ${PUBLIC_URL:?请在 .env 填写对外访问地址}
+      SMTP_URL: ${SMTP_URL:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      CHANGE_RETENTION_DAYS: ${CHANGE_RETENTION_DAYS:-90}
+      WORKERS: ${WORKERS:-1}
+      # 本服务不对外暴露端口，只有 Caddy 能连到，因此信任它转来的来源地址
+      FORWARDED_ALLOW_IPS: "*"
+    volumes: ["data:/data"]
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      PUBLIC_URL: ${PUBLIC_URL}
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  data:
+  caddy_data:
+  caddy_config:

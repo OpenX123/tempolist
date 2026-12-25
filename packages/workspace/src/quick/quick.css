@@ -1,0 +1,10 @@
+.timeBox{margin-left:auto}
+:is(.timeBox,select)+.timeBox{margin-left:0}
+.timeBox.unsetHour input{position:absolute;inset:0;opacity:0;width:100%}
+.picker label{white-space:nowrap}
+@media(min-width:761px){.picker label:has(.timeBox+.timeBox) input{width:90px}}
+#detected{max-width:50%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#qDate span{overflow:hidden;text-overflow:ellipsis}
+.quickTags{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px}
+.quickTags .ttag{--tc:var(--muted)}
+.timeBox input::-webkit-calendar-picker-indicator{margin-inline-start:4px}

@@ -1,0 +1,84 @@
+# 部署与运维
+
+以下命令都在 `deploy/` 目录执行。
+
+## 首次部署
+
+```sh
+cp .env.example .env     # 填写 PUBLIC_URL
+docker compose up -d --build                                                  # 默认 SQLite
+docker compose -f compose.yaml -f compose.postgres.yaml up -d --build         # 或 PostgreSQL，先填 POSTGRES_PASSWORD
+docker compose logs app  # 找到一次性初始化码
+```
+
+用浏览器打开 PUBLIC_URL，输入初始化码，设置管理员。数据在命名卷 `data`（SQLite）或 `pgdata`（PostgreSQL）里，重启和升级都会保留。
+
+PostgreSQL 部署的后续命令都要带上同样两个 `-f`，可以先执行 `export COMPOSE_FILE=compose.yaml:compose.postgres.yaml`。
+
+升级：先备份，再更新代码，执行 `docker compose up -d --build`。启动时自动升级表结构。
+
+## 备份与恢复
+
+```sh
+docker compose exec app python -m app.ops backup /data/backup-20261225.tldb
+docker compose cp app:/data/backup-20261225.tldb ./
+docker compose exec app rm /data/backup-20261225.tldb
+```
+
+备份时服务可以继续运行，得到的是备份开始时已提交的完整内容，SQLite 尚在 WAL 中的部分也在内。不要用复制 `.db` 文件代替。备份含口令摘要和全部任务，按密码同等保管，并放到另一台机器。
+
+两种数据库的备份格式相同，可以互相恢复，但只能恢复到空库：
+
+```sh
+docker compose stop app
+docker compose run --rm -T --entrypoint sh app -c 'umask 077; cat > /data/restore.tldb' < backup-20261225.tldb
+docker compose run --rm --entrypoint python app -m app.ops restore /data/restore.tldb --db sqlite+aiosqlite:////data/restored.db
+```
+
+确认后在 `.env` 设置 `DATABASE_URL=sqlite+aiosqlite:////data/restored.db`，再 `docker compose up -d`，并删除 `/data/restore.tldb`。定期在另一台机器上演练一次恢复。
+
+## 更换数据库
+
+只改连接地址不会搬数据，空库会让所有设备以为内容没了。按下面的顺序做，两个方向相同。
+
+本仓库配置下的地址是 `sqlite+aiosqlite:////data/tempolist.db` 和 `postgresql://tempolist:<密码>@postgres:5432/tempolist`。`.env` 里的 `DATABASE_URL` 优先于这两个默认值。
+
+1. 备份。换到 PostgreSQL 时，先填 `POSTGRES_PASSWORD`、设好上面的 `COMPOSE_FILE`，再执行 `docker compose up -d postgres`。
+2. 停止写入：`docker compose stop app caddy`。
+3. 复制。目标必须是空库，结构版本必须一致，否则拒绝。完成后自动逐表核对：
+
+   ```sh
+   docker compose run --rm --entrypoint python app -m app.ops copy --from <旧库地址> --to <新库地址>
+   ```
+
+   输出 `"ok": true` 才算成功。`workspaces` 里每个工作区的 `seq` 两边相同。账号、会话、AI 授权、回执、增量和设备进度都会一起搬走，用户不用重新登录，离线设备的待发内容也不会丢。
+4. 修改 `DATABASE_URL`，启动 `app`，不启动 `caddy`，用 `docker compose exec app python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/api/v2/capabilities').read())"` 确认站点名称和 `instance_id` 与原来一致。
+5. 启动 `caddy`，开放访问。旧库保留到确认无误，不要再写入。
+
+## 换库后回退
+
+先判断新库有没有收到过写入。开放访问之后就按有写入处理。
+
+**新库还没有写入**：停止 `app`，把 `DATABASE_URL` 改回旧库，启动。
+
+**新库已有写入**：不能直接切回旧库，那会丢掉切换后的内容，而且旧库的序号落后，设备会报告游标无效。应当反向复制到另一个空库：
+
+1. 停止写入：`docker compose stop app caddy`，备份新库。
+2. 用 `copy --from <新库地址> --to <另一个空库>`，不要指向旧库，旧库非空会被拒绝。SQLite 换个文件名即可，PostgreSQL 用 `docker compose exec postgres createdb -U tempolist tempolist2` 新建。
+3. 核对输出为 `"ok": true`。用 `verify --from <旧库地址> --to <另一个空库>` 可以列出切换后哪些表、哪些工作区有差异，作为补偿清单留存。
+4. 把 `DATABASE_URL` 指向这个新建的库，启动。
+
+切换期间没收到回执的客户端会重发原操作，回执已随库搬走，不会重复写入。这一流程由 `server/tests/test_ops.py::test_rollback_after_new_writes` 在两个方向上演练。
+
+## 不用 Docker
+
+需要 Python 3.12、uv、Node 24 和 pnpm。在仓库根目录：
+
+```sh
+pnpm install --frozen-lockfile && pnpm build
+cd server && uv sync --frozen --no-dev
+export DATABASE_URL=sqlite+aiosqlite:////var/lib/tempolist/tempolist.db PUBLIC_URL=https://todo.example.com HOST=127.0.0.1
+PATH="$PWD/.venv/bin:$PATH" sh ../deploy/entrypoint.sh
+```
+
+前面放一个 HTTPS 反向代理，关闭 `/api/v2/events` 的响应缓冲，并设置 `FORWARDED_ALLOW_IPS` 为代理地址。

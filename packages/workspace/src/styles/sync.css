@@ -1,0 +1,24 @@
+.syncButton{position:relative}
+.settings.mcpPanel{width:min(416px,92vw);padding:22px 24px 25px;max-height:min(82dvh,735px);overflow:auto}
+.mcpPanel h2{margin:0 0 14px}.mcpPanel p{font-size:14px;line-height:1.65;color:color-mix(in srgb,var(--text) 68%,var(--bg));margin:9px 0 14px}
+.mcpPanel h3{font-size:15px;color:var(--text);margin-top:21px}
+.cloudLine{display:flex;align-items:center;gap:13px;border-radius:13px;background:var(--soft);padding:13px 15px}
+.cloudLine>svg{color:var(--blue);flex:none}.cloudLine>div{flex:1;display:grid;gap:2px}
+.cloudLine small{font-size:13px;color:var(--muted);overflow-wrap:anywhere}.cloudLine button:hover{background:var(--active)}
+@media(max-width:760px){.settings.mcpPanel{width:100%;padding:19px 19px 28px}}
+
+
+.quadbox{min-height:0;height:100%;overflow:hidden}.quads{grid-template-rows:repeat(2,minmax(0,1fr));grid-template-columns:repeat(2,minmax(0,1fr))}.quadrant{min-height:0;overflow:hidden}.quadrant>.scroll{min-height:0;overflow:auto}
+@media(max-width:760px){
+.quadrant:nth-child(4)>.scroll{padding-bottom:68px}
+.picker label select{text-align:right;text-align-last:right;color:var(--muted);font-size:15px;min-width:90px;max-width:63%;margin-left:auto}
+.picker label #dpTime:only-of-type{color:var(--muted);text-align:right}
+.picker label .unsetHour{min-width:70px;display:flex;justify-content:flex-end;align-items:center;gap:5px;position:relative;color:var(--muted);margin-left:auto}
+.picker label .unsetHour #dpTime{position:absolute;inset:0;opacity:0;width:100%}
+.cal-phone .cal-week .cal-col .cal-item[data-layer]{background:color-mix(in srgb,var(--tint) 16%,var(--bg));box-shadow:0 0 0 1px var(--bg)}
+.cal-phone .cal-week .cal-col .cal-item.cal-finished[data-layer]{opacity:.75}
+.cal-phone .cal-week .cal-col .cal-item[data-layer]:focus{z-index:7}
+.cal-phone .cal-week .cal-col .cal-item[data-layer] .cal-taskrow>span{font-size:11px;line-height:14px;overflow-wrap:anywhere;white-space:normal!important}
+}
+@media(max-height:720px){}
+@media(min-width:1041px) and (max-width:1210px){.sidebar{width:21vw}.rightPane{width:29vw}.rowright .ttag{max-width:61px}}

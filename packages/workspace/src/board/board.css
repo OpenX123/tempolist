@@ -1,0 +1,4 @@
+.tlGrid [role=button]{cursor:pointer}
+.kanHead{box-sizing:content-box;min-height:32px}
+/* 任务很多时跳过视口外卡片的排版和绘制。 */
+.kan .swipe{content-visibility:auto;contain-intrinsic-size:auto 62px}

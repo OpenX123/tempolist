@@ -1,0 +1,17 @@
+.syncButton[data-alert]:before{content:'';position:absolute;top:6px;right:6px;width:7px;height:7px;border-radius:50%;background:#f7ae51}
+.syncButton[data-alert=conflict]:before{background:#f15b61}
+.syncButton[data-busy] svg,.cloudLine [data-busy] svg{animation:syncTurn 1s linear infinite}
+@keyframes syncTurn{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.syncButton[data-busy] svg,.cloudLine [data-busy] svg{animation:none}}
+@media(min-width:761px){.settings.mcpPanel.syncCenter{width:min(520px,94vw)}}
+.syncCenter h3{padding-left:0}
+.syncCenter .cloudLine .actions{margin:0}
+.clash{border:1px solid var(--line);border-radius:13px;padding:14px;margin-top:10px;font-size:14px}
+.clash>b{display:block;overflow-wrap:anywhere}
+.clash>p{margin:4px 0 10px!important;font-size:13px}
+.clashSides{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.clashSides>div{background:var(--soft);border-radius:10px;padding:10px 12px;min-width:0}
+.clashSides h4{font-size:13px;margin:0 0 6px;color:var(--muted)}
+.clashSides dl,.clashSides dd{margin:0}
+.clashSides dt{font-size:12px;color:var(--muted)}
+.clashSides dd{overflow-wrap:anywhere;white-space:pre-wrap;max-height:9.6em;overflow:auto;margin-bottom:6px}

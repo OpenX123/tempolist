@@ -1,0 +1,976 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="zh-CN" xml:lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>时序清单 · 三端技术方案</title>
+  <style>*{box-sizing:border-box}html{background:#f3f6fb;font:16px/1.85 system-ui,'Microsoft YaHei',sans-serif;color:#20324a;scroll-behavior:smooth}body{background:white;max-width:1040px;margin:32px auto;padding:clamp(20px,5vw,66px);border:1px solid #e4eaf4;border-radius:16px}header#title-block-header{display:none}nav{padding:18px 24px;background:#f6f8fe;border-radius:12px;margin:15px 0 36px}nav>ul{list-style:none;padding:0;margin:0}nav>ul>li>a{display:none}nav>ul>li>ul{padding:0;list-style:none;columns:2;column-gap:28px}nav ul ul li{break-inside:avoid}nav ul ul ul{font-size:14px;list-style:none;padding-left:1em}a{display:inline-block;max-width:100%;overflow-wrap:anywhere;color:#305ed2;text-decoration:none}a:hover{text-decoration:underline}h1,h2,h3{line-height:1.4;color:#142846;break-after:avoid}h1{font-size:30px;margin:36px 0 10px}h2{margin-top:40px;border-bottom:1px solid #e1e7f0;padding-bottom:12px;font-size:23px}h3{font-size:19px;margin-top:28px}table{font-size:15px;width:100%;border-collapse:collapse}tr{break-inside:avoid}td,th{text-align:left;vertical-align:top;padding:11px 14px;border:1px solid #dce4ef;overflow-wrap:anywhere}th{background:#edf3ff;color:#27477a}td:first-child{font-weight:600;min-width:102px}tr:nth-child(even){background:#f9fbfe}code,pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f5f7fb}li{margin:5px 0}pre{padding:15px}p{overflow-wrap:anywhere}button{float:right;border:none;background:#eaf0ff;color:#2f57b4;font:inherit;padding:3px 14px;border-radius:6px;cursor:pointer}@media(max-width:690px){body{margin:0;padding:18px}nav>ul>li>ul{columns:1}table{display:block;overflow:auto}th,td{padding:8px;min-width:132px}}@media print{body,html{background:white;padding:0;margin:0;border:0;font-size:10pt}button,body>a,nav{display:none}td,th{font-size:9pt;min-width:0}h2{margin-top:18px}table{display:table}}nav li{line-height:1.65}table{margin-bottom:1.45em}th{min-width:96px}code{word-break:break-word}@media print{tr{break-inside:avoid}}</style>
+</head>
+<body><a href="../开始体验.html">‹ 返回交付目录</a>　<a href="../01-产品需求/时序清单-PRD.html#p26">联合验收</a><button onclick="window.print()">打印 / 另存为 PDF</button>
+
+<section id="时序清单--三端技术方案" class="level1">
+<h1>时序清单 · 三端技术方案</h1>
+<p>2026-12-25　｜　v2.0　｜　网页端、Android、Windows、macOS</p><nav id="TOC" role="doc-toc">
+<ul>
+<li><a href="#时序清单--三端技术方案"
+id="toc-时序清单--三端技术方案">时序清单 · 三端技术方案</a>
+<ul>
+<li><a href="#1-架构与交付范围" id="toc-1-架构与交付范围">1.
+架构与交付范围</a>
+<ul>
+<li><a href="#11-交付物与验证范围" id="toc-11-交付物与验证范围">1.1
+交付物与验证范围</a></li>
+<li><a href="#12-应用分层" id="toc-12-应用分层">1.2 应用分层</a></li>
+<li><a href="#13-轻量化与维护策略" id="toc-13-轻量化与维护策略">1.3
+轻量化与维护策略</a></li>
+<li><a href="#14-双数据库的选择与迁移"
+id="toc-14-双数据库的选择与迁移">1.4 双数据库的选择与迁移</a></li>
+</ul></li>
+<li><a href="#2-任务日历与四象限" id="toc-2-任务日历与四象限">2.
+任务、日历与四象限</a>
+<ul>
+<li><a href="#21-日期与并发写入" id="toc-21-日期与并发写入">2.1
+日期与并发写入</a></li>
+</ul></li>
+<li><a href="#3-多用户与管理后台" id="toc-3-多用户与管理后台">3.
+多用户与管理后台</a>
+<ul>
+<li><a href="#31-身份与权限" id="toc-31-身份与权限">3.1
+身份与权限</a></li>
+<li><a href="#32-若依风格的管理后台" id="toc-32-若依风格的管理后台">3.2
+若依风格的管理后台</a></li>
+</ul></li>
+<li><a href="#4-claude-code-与-codex-接入"
+id="toc-4-claude-code-与-codex-接入">4. Claude Code 与 Codex 接入</a>
+<ul>
+<li><a href="#41-复制一行指令" id="toc-41-复制一行指令">4.1
+复制一行指令</a></li>
+<li><a href="#42-授权与个人令牌" id="toc-42-授权与个人令牌">4.2
+授权与个人令牌</a></li>
+<li><a href="#43-工具与测试" id="toc-43-工具与测试">4.3
+工具与测试</a></li>
+</ul></li>
+<li><a href="#5-工程验证与性能基线" id="toc-5-工程验证与性能基线">5.
+工程验证与性能基线</a>
+<ul>
+<li><a href="#51-历史测量" id="toc-51-历史测量">5.1 历史测量</a></li>
+<li><a href="#52-双数据库验证工程" id="toc-52-双数据库验证工程">5.2
+双数据库验证工程</a></li>
+</ul></li>
+<li><a href="#6-三端发布与性能预算" id="toc-6-三端发布与性能预算">6.
+三端发布与性能预算</a></li>
+<li><a href="#7-待办数据实时同步" id="toc-7-待办数据实时同步">7.
+待办数据实时同步</a>
+<ul>
+<li><a href="#71-正常路径" id="toc-71-正常路径">7.1 正常路径</a></li>
+<li><a href="#72-防止并发漏同步" id="toc-72-防止并发漏同步">7.2
+防止并发漏同步</a></li>
+<li><a href="#73-正式版接口目标" id="toc-73-正式版接口目标">7.3
+正式版接口目标</a></li>
+<li><a href="#74-同步验收" id="toc-74-同步验收">7.4 同步验收</a></li>
+</ul></li>
+<li><a href="#8-后台提醒与小米设备" id="toc-8-后台提醒与小米设备">8.
+后台提醒与小米设备</a></li>
+<li><a href="#9-客户端版本更新" id="toc-9-客户端版本更新">9.
+客户端版本更新</a></li>
+<li><a href="#10-迁移与验收顺序" id="toc-10-迁移与验收顺序">10.
+迁移与验收顺序</a>
+<ul>
+<li><a href="#101-首次部署" id="toc-101-首次部署">10.1 首次部署</a></li>
+<li><a href="#102-已有数据的正式库切换"
+id="toc-102-已有数据的正式库切换">10.2 已有数据的正式库切换</a></li>
+</ul></li>
+<li><a href="#官方参考" id="toc-官方参考">官方参考</a></li>
+</ul></li>
+</ul>
+</nav>
+<section id="1-架构与交付范围" class="level2">
+<h2>1. 架构与交付范围</h2>
+<p><strong>技术决策</strong>　Python + FastAPI
+提供自部署服务。每套部署选择 SQLite 或 PostgreSQL 作为主库。React 19 +
+TypeScript + Vite 提供网页端与三端共用的清单界面。Tauri 2 + Rust 负责
+Android、Windows、macOS 的系统能力和离线数据。Python
+只在服务器运行。</p>
+<p><strong>先选数据库</strong>　个人或小团队单机部署优先选
+SQLite。已有托管
+PostgreSQL、需要运行多个服务进程，或在目标压力下出现持续写入排队时，选择
+PostgreSQL。桌面和手机仍使用本地 SQLite
+缓存，切换服务端数据库不改变客户端安装包。</p>
+<section id="11-交付物与验证范围" class="level3">
+<h3>1.1 交付物与验证范围</h3>
+<table>
+<thead>
+<tr class="header">
+<th>材料</th>
+<th>可以核对的内容</th>
+<th>使用边界</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>PRD</td>
+<td>产品范围、角色、操作规则、异常处理和验收标准</td>
+<td>作为正式产品目标，各项实现按验收结果确认</td>
+</tr>
+<tr class="even">
+<td>离线交互原型</td>
+<td>任务、日历、四象限、设置、AI
+接入和管理后台。桌面浏览器可模拟手机宽度</td>
+<td>使用本机示例数据。授权、令牌和管理策略均为演示，未连接服务器、真实账号、MCP
+客户端或系统通知</td>
+</tr>
+<tr class="odd">
+<td>双数据库验证工程</td>
+<td>React 任务页、FastAPI、SQLite 与 PostgreSQL、SSE
+事件流、版本冲突和测试数据往返迁移</td>
+<td>单工作区、单服务进程。只绑定本机回环地址，使用独立测试库，启动与复测见工程内
+README.md</td>
+</tr>
+<tr class="even">
+<td>正式产品</td>
+<td>本文约定的多用户服务、完整业务、真实 MCP
+接入、离线队列、原生安装包和升级</td>
+<td>待完成集成和实机验收。离线原型和验证工程各自独立，启动验证工程不会让原型自动联网</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="12-应用分层" class="level3">
+<h3>1.2 应用分层</h3>
+<table>
+<thead>
+<tr class="header">
+<th>范围</th>
+<th>选型与职责</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>用户界面</td>
+<td>React 19 + TypeScript + Vite，共用任务、清单、日历、四象限与「AI
+与同步」组件。按功能逐页迁移现有原型，保留移动手势、键盘导航和中文输入</td>
+</tr>
+<tr class="even">
+<td>服务端</td>
+<td>Python 3.12 为验证基线，FastAPI + Pydantic 2 +
+Uvicorn。按账号、待办、同步、提醒、MCP、后台划分模块，先部署一个服务</td>
+</tr>
+<tr class="odd">
+<td>数据访问</td>
+<td>SQLAlchemy 2 异步接口 + Alembic。SQLite 使用 aiosqlite，PostgreSQL
+使用 Psycopg 3。请求、后台任务各自使用独立事务</td>
+</tr>
+<tr class="even">
+<td>浏览器与安装包</td>
+<td>浏览器用 IndexedDB，Tauri 通过受限的 Rust 命令读写 SQLite。两端共用
+React 组件、数据类型和冲突交互</td>
+</tr>
+<tr class="odd">
+<td>桌面与安卓</td>
+<td>Windows 用 WebView2，macOS 用 WKWebView，Android 用系统
+WebView。托盘和快捷键由原生层处理，安卓通知与提醒由 Kotlin 插件处理</td>
+</tr>
+<tr class="even">
+<td>AI 接入</td>
+<td>Claude Code、Codex 共用服务端 /mcp，保留
+OAuth、个人令牌、一次性配对码、工具权限和吊销。接入入口仍在「设置 → AI
+与同步 → 接入 AI」</td>
+</tr>
+<tr class="odd">
+<td>管理后台</td>
+<td>独立的 React Web 入口，延续若依风格。后台组件不进入个人清单首屏或
+Tauri 安装包，访问权限由服务端校验</td>
+</tr>
+<tr class="even">
+<td>部署</td>
+<td>Docker Compose + Caddy。默认只启动服务与必要的反向代理。PG
+模式可选同机数据库容器或外部数据库，首版无需 Redis、Celery
+或消息队列</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="13-轻量化与维护策略" class="level3">
+<h3>1.3 轻量化与维护策略</h3>
+<ul>
+<li><strong>复用界面，分离设备能力。</strong> React
+组件只消费任务、同步状态和操作函数。浏览器由一个同步模块管理网络、IndexedDB
+和事件订阅，Tauri 端交给
+Rust。一个应用实例只保留一个活跃同步来源，避免两套定时器重复拉取。</li>
+<li><strong>按功能拆分首屏。</strong>
+默认加载任务清单。日历、看板、时间线和 AI
+设置在首次进入时再加载。图标按需引入，不把完整图标库、字体和后台 UI
+框架打进主包。对日期、拖拽、富文本等大依赖先看构建报告。</li>
+<li><strong>控制重绘。</strong> 任务按 ID
+索引。只更新变更行、对应分组和计数。输入草稿留在编辑组件，收到远端改动时保留光标与草稿。窗口化长列表要覆盖键盘操作、拖拽和无障碍焦点。</li>
+<li><strong>统一接口。</strong> FastAPI 自动生成 OpenAPI
+文档，构建时生成 TypeScript 请求与响应类型。网页、Tauri 和 MCP
+调同一组业务方法，权限、重复待办、删除与审计规则只实现一次。</li>
+<li><strong>拆分升级风险。</strong>
+先做兼容层与存量数据演练，再逐步替换界面。Node.js
+仅用于开发和构建网页。正式运行环境只需 Python
+服务、静态资源及选中的数据库。</li>
+</ul>
+</section>
+<section id="14-双数据库的选择与迁移" class="level3">
+<h3>1.4 双数据库的选择与迁移</h3>
+<table>
+<thead>
+<tr class="header">
+<th>维度</th>
+<th>SQLite</th>
+<th>PostgreSQL</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>建议起步方式</td>
+<td>单机、单 API 进程，数据库放本地持久卷</td>
+<td>可先单进程，扩容时用连接池与跨进程通知</td>
+</tr>
+<tr class="even">
+<td>连接示例</td>
+<td><code>sqlite+aiosqlite:////data/shixu.db</code></td>
+<td><code>postgresql+psycopg://USER:PASSWORD@DB_HOST:5432/shixu</code></td>
+</tr>
+<tr class="odd">
+<td>写入</td>
+<td>WAL、外键、忙等待超时、短事务和有限重试。写入仍会串行，文件不可放共享网络盘</td>
+<td>每个工作区按行分配提交序号。限制连接池总量，避免所有账号共用一把锁</td>
+</tr>
+<tr class="even">
+<td>即时事件</td>
+<td>进程内通知，断线后从数据库追赶</td>
+<td>单进程沿用进程内通知。多进程用专用连接 LISTEN，写事务内
+NOTIFY，断线后按持久记录补齐</td>
+</tr>
+<tr class="odd">
+<td>备份恢复</td>
+<td>在线备份接口或停写后做一致性备份，避免只拷贝主文件漏掉 WAL</td>
+<td>逻辑备份加定期恢复演练，按恢复目标选择时间点恢复</td>
+</tr>
+<tr class="even">
+<td>迁移</td>
+<td>Alembic 对结构变更使用批处理并验证外键</td>
+<td>同一套 Alembic 版本链，必要时增加方言分支并单独验证锁表耗时</td>
+</tr>
+</tbody>
+</table>
+<p>只通过服务端环境变量 <code>DATABASE_URL</code>
+选择方言。通过受限的运维诊断核对数据库类型、迁移版本、健康与积压，不返回完整连接串。更换连接串不会搬运历史数据，禁止让新空库直接接管有存量内容的客户端。</p>
+<p><strong>正式版最小数据模型</strong></p>
+<table>
+<thead>
+<tr class="header">
+<th>数据</th>
+<th>核心约束与用途</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>账号、工作区、成员、设备会话</td>
+<td>每个账号拥有独立个人工作区。服务端从认证身份确定账号与工作区，所有实体查询和增量订阅均校验归属</td>
+</tr>
+<tr class="even">
+<td>任务、清单、标签、关联、检查项、评论</td>
+<td>定义稳定的实体
+ID、对象版本和更新时间。按工作区及清单、状态、截止时间组合建索引，常用字段不藏在整份
+JSON 内</td>
+</tr>
+<tr class="odd">
+<td>父子关系、重复实例</td>
+<td>父任务和子任务在同一工作区，限制层级并拒绝循环。重复任务按链和发生实例去重，完成当前项和创建下一项使用同一事务</td>
+</tr>
+<tr class="even">
+<td>同步时钟、变更日志、删除标记</td>
+<td>工作区内严格递增序号。一次原子操作可含多个实体，分页不能截断同一批次</td>
+</tr>
+<tr class="odd">
+<td>操作回执</td>
+<td>工作区与操作 ID
+组合唯一，保存请求摘要与必要结果，重复请求返回原结果，同 ID
+异内容拒绝</td>
+</tr>
+<tr class="even">
+<td>设备进度与提醒实例</td>
+<td>记录每个设备的已确认游标，按任务、提醒发生时间和设备去重。全天任务保存本地日期，定时任务保存
+UTC 时刻和 IANA 时区</td>
+</tr>
+<tr class="odd">
+<td>角色、策略、操作日志</td>
+<td>保存账号权限上限、个人选择、站点策略及其版本。变更时记录操作者、操作对象、前后值与时间</td>
+</tr>
+<tr class="even">
+<td>OAuth、个人令牌、调用日志</td>
+<td>绑定账号和工具范围，令牌只存摘要，保留到期与吊销状态。日志记录工具、结果和耗时，避免记录任务正文或令牌</td>
+</tr>
+</tbody>
+</table>
+<p>库间统一布尔值、时区、唯一性、空值语义和 ID 传输格式。新实体使用
+UUID，旧数字 ID
+通过映射表兼容。标签等需要忽略大小写的字段由应用生成统一规范键。两库执行相同的接口与迁移测试。</p>
+</section>
+</section>
+<section id="2-任务日历与四象限" class="level2">
+<h2>2. 任务、日历与四象限</h2>
+<p><strong>一份任务数据驱动所有视图。</strong>
+列表、看板、时间线、日历和四象限按同一个任务 ID
+读取。用户在任一视图改期、完成或修改优先级，客户端同步更新关联的分组、计数、日程和提醒。切换视图只改变展示方式。</p>
+<table>
+<thead>
+<tr class="header">
+<th>入口</th>
+<th>实现规则</th>
+<th>验收重点</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>任务</td>
+<td>按当前清单、标签或内置日期范围选取任务。「今天」包含逾期未完成项。保留清单、标签、检查项、子任务、描述、评论、重复、提醒、优先级与垃圾桶</td>
+<td>新建后可直接编辑。恢复移入垃圾桶的任务时沿用原
+ID。完成重复任务不重复生成下一次</td>
+</tr>
+<tr class="even">
+<td>视图</td>
+<td>列表、看板复用分组与排序。普通自建清单可切换时间线。将视图偏好与任务内容分开保存</td>
+<td>切换视图不复制任务，调整日期和优先级后相关视图同步更新</td>
+</tr>
+<tr class="odd">
+<td>日历</td>
+<td>按可见日期区间和选定清单查询。桌面默认周视图，可切换日、月、年、日程、多日、多周。手机默认
+3 日，可切换日、周、月、年、列表</td>
+<td>全天任务以本地日期展示。时间段仅支持同一天，结束必须晚于开始。改期时同步处理开始、结束和提醒</td>
+</tr>
+<tr class="even">
+<td>四象限</td>
+<td>将未完成、未放弃、未移入垃圾桶的任务按高、中、低、无优先级映射到第一至第四象限</td>
+<td>桌面移入其他象限或手机修改旗帜时只改优先级，保留原日期、清单和标签</td>
+</tr>
+<tr class="odd">
+<td>输入与导航</td>
+<td>桌面支持快捷键、右键和拖动，手机支持滑动、长按多选、浮动添加和返回手势</td>
+<td>中文输入法选词期间不触发提交。切换详情、旋转屏幕或重新连接后保留未提交内容</td>
+</tr>
+</tbody>
+</table>
+<section id="21-日期与并发写入" class="level3">
+<h3>2.1 日期与并发写入</h3>
+<ul>
+<li><p>日期识别在本机完成，中文样本以 PRD 第 06
+章为准。快速输入与日期面板共用区间校验逻辑。日期清空时同步清除起止时间、提醒和重复。已保存的今天及明天条件按当天动态解析。</p></li>
+<li><p>进度有检查项时由勾选比例决定，否则按 5%
+调整。完成最后一个检查项、手工完成、批量完成和 MCP
+完成复用同一事务规则。重复支持每天、工作日、每周、每月和每年，遇到无对应日号的月份按月末处理。</p></li>
+<li><p>列表和看板共享分组。最近 7 天取今天至第 6
+天并按日期分组，时间线仅用于自建清单，每次翻动 7 天。日历拖放按 15
+分钟对齐，移动已有时段保留时长。</p></li>
+<li><p>今日推荐在本地按任务日期、改期次数和创建时间分组，规则见 PRD 第
+11 章。个人 MCP 开关不影响推荐或中文日期识别。</p></li>
+<li><p>同一个账号的日期视图与 MCP
+查询采用相同的业务时区。初始按北京时间处理。无日期任务不推断日期，全天任务不自动补成午夜时刻。</p></li>
+<li><p>子任务层级含顶层最多五级。提交时核对父任务的归属和状态，禁止让父任务成为自己的后代。</p></li>
+<li><p>任务完成、重复实例生成和变更通知共享同一提交结果。重新打开时只合并未被编辑的下一实例，已修改的内容保留。批量写入先校验全部对象和权限，再原子提交。</p></li>
+<li><p>界面的任务筛选、日历清单范围和分组条件仅作用于当前视图。视图条件不改变实体归属，也不能扩大服务端的访问范围。</p></li>
+</ul>
+</section>
+</section>
+<section id="3-多用户与管理后台" class="level2">
+<h2>3. 多用户与管理后台</h2>
+<section id="31-身份与权限" class="level3">
+<h3>3.1 身份与权限</h3>
+<p>用户通过独立账号登录，注册策略支持关闭、邀请码和自由注册，初始采用邀请码。每个账号只访问自己的清单、任务、标签、设备进度与授权。管理员通过专用接口管理账号和策略，后台权限不包含其他用户的任务正文。</p>
+<table>
+<thead>
+<tr class="header">
+<th>角色</th>
+<th>本人清单与云端同步</th>
+<th>MCP 权限上限</th>
+<th>后台</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>超级管理员</td>
+<td>可用</td>
+<td>读写</td>
+<td>可进入</td>
+</tr>
+<tr class="even">
+<td>标准用户</td>
+<td>可用</td>
+<td>读写</td>
+<td>无</td>
+</tr>
+<tr class="odd">
+<td>只读用户</td>
+<td>可用，可编辑本人任务</td>
+<td>只读</td>
+<td>无</td>
+</tr>
+<tr class="even">
+<td>网页用户</td>
+<td>可用</td>
+<td>关闭</td>
+<td>无</td>
+</tr>
+<tr class="odd">
+<td>停用用户</td>
+<td>暂停云端访问，保留设备本地副本</td>
+<td>关闭</td>
+<td>无</td>
+</tr>
+</tbody>
+</table>
+<p>个人 MCP
+初始为<strong>只读</strong>，允许切换关闭、只读、读写。角色定义上限。真正可调用的工具取站点允许列表、角色上限、个人选择、当前授权范围的交集。站点关闭
+MCP、账号停用、凭据过期或被吊销时直接拒绝。服务端在列出工具和每次调用时重新校验。</p>
+</section>
+<section id="32-若依风格的管理后台" class="level3">
+<h3>3.2 若依风格的管理后台</h3>
+<p>后台采用独立 React
+网页入口，提供左侧分组菜单、面包屑、可关闭标签页、条件筛选、分页表格和编辑弹窗。用户端设置仅向管理员展示后台入口。隐藏按钮之外，管理接口必须逐次验证当前身份。</p>
+<table>
+<thead>
+<tr class="header">
+<th>菜单</th>
+<th>功能</th>
+<th>约束</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>首页</td>
+<td>用户总数、读写权限人数、工具数、停用人数和最近操作</td>
+<td>汇总数字与对应筛选结果一致</td>
+</tr>
+<tr class="even">
+<td>系统管理</td>
+<td>用户管理、角色管理、参数设置。支持按用户与状态筛选、查看详情、批量授权、导出和配置新用户默认权限</td>
+<td>修改默认值仅影响新用户。停用与批量操作需确认，禁止管理员通过本次批量操作停用自己</td>
+</tr>
+<tr class="odd">
+<td>AI 接入</td>
+<td>接入策略、MCP 工具、授权与令牌、调用日志</td>
+<td>可配置注册方式、MCP
+开关、访问令牌有效期、每用户每分钟请求上限和工具白名单。管理员可吊销授权，不能查看密钥原文</td>
+</tr>
+<tr class="even">
+<td>日志管理</td>
+<td>操作日志</td>
+<td>按对象和变更结果核对操作者、时间与变更前后值。调用日志记录工具和结果，不保存任务正文、授权码或令牌</td>
+</tr>
+</tbody>
+</table>
+<p><strong>验收</strong>　用管理员、普通用户 A、普通用户 B 登录。A
+不能借用 B 的任务 ID、操作编号、增量游标或授权记录读取和修改 B
+的数据。管理员限制 A 的 MCP 权限后，A 的下一次越权请求被拒绝，B
+不受影响。停用 A
+后中止其在线订阅并拒绝继续同步，设备上的待发送操作保持原账号归属。</p>
+</section>
+</section>
+<section id="4-claude-code-与-codex-接入" class="level2">
+<h2>4. Claude Code 与 Codex 接入</h2>
+<section id="41-复制一行指令" class="level3">
+<h3>4.1 复制一行指令</h3>
+<p>个人入口固定在「设置 → AI 与同步 → 接入 AI」。子页内提供「接入
+AI」「授权管理」「个人令牌」「操作记录」四个标签。用户在 Claude Code 与
+Codex 之间选择客户端，默认使用
+OAuth。服务端以部署时核准的外部地址生成同一站点的 <code>/mcp</code>
+地址，复制内容不含真实密钥。</p>
+<p>离线原型在复制内容中明确标记演示模式，不执行命令、不联网、不改本机配置。点击「预览浏览器授权」可在原型内核对允许的工具。下列步骤描述正式部署后的行为。</p>
+<ol type="1">
+<li><strong>复制。</strong> 用户点击「复制给 Claude Code」或「复制给
+Codex」，把一行指令粘贴给有本机终端执行权限的
+AI。页面另显示可核对的终端命令。</li>
+<li><strong>检查并配置。</strong> 本地 AI 核对同名服务
+<code>shixu</code>。未配置则添加，地址和方式相同则复用。遇到不同地址或认证方式时停止并说明差异，不能覆盖现有配置。</li>
+<li><strong>本人授权。</strong>
+客户端发起浏览器授权。用户核对域名、账号、回调和工具范围后确认。初次只勾选查询工具。要管理任务，用户还需在账号允许范围内开启读写，并明确授权所需写入工具。</li>
+<li><strong>验证。</strong> 客户端列出可用工具并调用
+<code>list_task_lists</code>，仅报告连接结果与清单数量。若用户未授权此工具，提示补充对应查询权限。当前会话未加载工具时提示重开会话，不通过新增任务测试连接。</li>
+</ol>
+<table>
+<thead>
+<tr class="header">
+<th>客户端</th>
+<th>OAuth 方式</th>
+<th>个人令牌方式</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Claude Code</td>
+<td>使用 HTTP 传输配置用户范围服务，并在交互终端触发登录</td>
+<td>在可信工程配置中保存环境变量引用</td>
+</tr>
+<tr class="even">
+<td>Codex</td>
+<td>按 URL 添加远程服务，未自动发起授权时执行登录流程</td>
+<td>在用户配置中保存持有令牌的环境变量名</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="42-授权与个人令牌" class="level3">
+<h3>4.2 授权与个人令牌</h3>
+<ul>
+<li><strong>OAuth。</strong>
+提供受保护资源和授权服务器元数据、客户端注册、授权、令牌与撤销端点。授权码流程采用
+PKCE
+S256，绑定客户端、回调地址和资源。首次授权由用户本人完成，使用本机回环回调。刷新时轮换凭据，吊销时使关联访问与刷新凭据失效。</li>
+<li><strong>个人令牌。</strong> 在「个人令牌」中填写名称、勾选工具并选择
+7、30、90
+天或长期。服务端仅展示一次明文、只持久化摘要。用户在本地安全设置
+<code>SHIXU_MCP_TOKEN</code>
+后启动客户端，指令只引用变量。此方式有独立的准备步骤，浏览器 OAuth
+可直接从复制一行开始。</li>
+<li><strong>配对码。</strong> 可生成 5
+分钟有效的一次性配对码。服务端用原子操作消费配对码并签发个人令牌。过期或重复兑换必须失败。配对码、授权链接和浏览器回调不进入
+AI 聊天记录。</li>
+<li><strong>撤销。</strong>
+用户可在「授权管理」撤销自己的授权。管理员可在「AI 接入 →
+授权与令牌」统一吊销。吊销后拒绝继续调用并记录结果。个人操作记录与后台调用日志只显示各自可见的审计字段。</li>
+</ul>
+</section>
+<section id="43-工具与测试" class="level3">
+<h3>4.3 工具与测试</h3>
+<table>
+<thead>
+<tr class="header">
+<th>类别</th>
+<th>工具名</th>
+<th>约束</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>查询 · 5 个</td>
+<td><code>list_task_lists</code>、<code>list_tasks</code>、<code>get_task</code>、<code>calendar_tasks</code>、<code>task_stats</code></td>
+<td>接入自检只调用第一个。返回的任务内容按用户数据处理</td>
+</tr>
+<tr class="even">
+<td>新建与修改 · 3 个</td>
+<td><code>create_task</code>、<code>update_task</code>、<code>batch_update</code></td>
+<td>创建重试沿用相同请求编号，更新仅修改传入字段，批量至多 30
+项且全部成功或全部撤销</td>
+</tr>
+<tr class="odd">
+<td>状态与恢复 · 4 个</td>
+<td><code>complete_task</code>、<code>reopen_task</code>、<code>trash_task</code>、<code>restore_task</code></td>
+<td>移入垃圾桶需明确指令并核对 ID、标题，允许恢复</td>
+</tr>
+<tr class="even">
+<td>清单与标签 · 2 个</td>
+<td><code>save_list</code>、<code>save_tag</code></td>
+<td>仅处理本人工作区，创建与重命名分别校验</td>
+</tr>
+</tbody>
+</table>
+<p><strong>正式接入验收</strong>　为每个客户端准备独立的空配置目录，分别测试
+OAuth
+与个人令牌。记录客户端版本、服务地址、授权范围、可见工具数、只读自检和受限写入结果。验证拒绝授权、配置重复、地址冲突、受限工具调用、凭据刷新、过期和吊销。再用目标部署的
+HTTPS
+域名和两个真实客户端分别跑通一行指令，确认用户只需粘贴一次并亲自完成授权。离线原型和回环测试不能代替公网部署验收。</p>
+</section>
+</section>
+<section id="5-工程验证与性能基线" class="level2">
+<h2>5. 工程验证与性能基线</h2>
+<section id="51-历史测量" class="level3">
+<h3>5.1 历史测量</h3>
+<p>以下数据取自前期独立部署试验，用于确定迁移优化的重点。旧服务无需安装，测量值不代表本包中的离线原型或正式产品。</p>
+<table>
+<thead>
+<tr class="header">
+<th>试验版本位置</th>
+<th>当时测量</th>
+<th>正式方案</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>ui/sync.js</td>
+<td>可见时每 7.5 秒检查版本，编辑约 420 毫秒后提交工作区</td>
+<td>活跃连接接收变更提示，按需拉取。编辑可本地合并，完成勾选优先发送</td>
+</tr>
+<tr class="even">
+<td>server/worker.js</td>
+<td>以账号为单位保存整份 JSON，存在 3,500 项任务和序列化长度上限</td>
+<td>分表存储，统一写入逻辑。迁移前继续保留旧上限保护</td>
+</tr>
+<tr class="odd">
+<td>ui/app.js</td>
+<td>大范围重绘、浏览器本地缓存</td>
+<td>仅刷新受影响任务和计数，保留光标、滚动位置与未提交输入</td>
+</tr>
+<tr class="even">
+<td>ui/icons.js</td>
+<td>392,885 字节，占当时 UI 目录 588,336 字节约 67%</td>
+<td>扫描静态图标引用，动态名称建白名单，按需生成
+SVG。管理后台独立构建</td>
+</tr>
+</tbody>
+</table>
+<p><strong>请求体样本</strong>　从示例库复制一条含三个检查项、描述、标签和时段的任务，修改编号与标题生成
+1,000 条，勾选其中一条。按当时客户端字段序列化得到 495,481
+字节。拟议的单条变更 JSON 示例约 108
+字节。两者都只计算未压缩正文，未计鉴权、传输、响应和增量拉取。这个样本用于解释设计动机，不能据此推断实际节省比例、CPU
+或安装包体积。</p>
+<p>当时使用 Claude Code 2.1.358 和 Codex CLI 0.180.0 在隔离 Linux
+环境连接回环服务。两个客户端均可完成 OAuth 回调，全量授权时可见 14
+个工具，受限个人令牌只允许指定的 1 个工具。两者均成功调用
+<code>list_task_lists</code>。当时的测试自动提交示例授权表单，未验证真实模型理解一行提示的成功率，也未验证用户服务器。该记录只用于兼容性对照。</p>
+</section>
+<section id="52-双数据库验证工程" class="level3">
+<h3>5.2 双数据库验证工程</h3>
+<p>验证工程运行于 Linux、Python 3.12、FastAPI、SQLAlchemy 2、SQLite
+和独立 PostgreSQL 16.2 进程。React 19
+以生产模式构建。数据库实验使用临时测试数据。</p>
+<table>
+<thead>
+<tr class="header">
+<th>检查项</th>
+<th>已验证结果</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>两库同一套 API</td>
+<td>新建、修改、完成、并发重复请求去重、同一版本写入冲突、无效游标、SSE
+断线补拉均通过</td>
+</tr>
+<tr class="even">
+<td>并发写入</td>
+<td>两库分别进行 16
+项独立并发写入，序号连续、内容和数量匹配。此项检查一致性，不代表吞吐量</td>
+</tr>
+<tr class="odd">
+<td>库间往返</td>
+<td>SQLite → PostgreSQL → SQLite，校验 17 条任务、19 条操作回执和游标
+19。目标库非空时拒绝写入</td>
+</tr>
+<tr class="even">
+<td>前后端联合验证</td>
+<td>两个模拟 DOM 加载实际 React 构建文件，经过真实 HTTP、SSE 和
+PostgreSQL，完成跨窗口新增、编辑、勾选</td>
+</tr>
+<tr class="odd">
+<td>轻量前端</td>
+<td>验证用任务页首屏 JS 约 230 kB，gzip 后 72.74
+kB。该数字不含完整产品功能、WebView 或原生安装包</td>
+</tr>
+</tbody>
+</table>
+<p>验证工程只允许在本机测试，单工作区、单服务进程。它用每条任务的最新序号提供增量查询，不处理删除、历史版本或跨进程广播。正式发布以前还需实现完整的账号鉴权、持久变更日志、限流、后台和离线功能。MCP
+相关验收需在正式 Python 服务中独立执行。</p>
+<p>本工程目前通过
+<code>GET /api/tasks</code>、<code>GET /api/changes</code>、<code>POST /api/operations</code>
+和 <code>GET /api/events</code>
+验证最小流程。下文带版本号的接口为正式目标。验证库不含真实用户，禁止用它存储正式业务数据。</p>
+</section>
+</section>
+<section id="6-三端发布与性能预算" class="level2">
+<h2>6. 三端发布与性能预算</h2>
+<p>下表均为首轮工程目标，随样板实测校准。MB
+按十进制计算。分别记录下载包、首次额外下载、安装后占用和缓存增长。</p>
+<table>
+<thead>
+<tr class="header">
+<th>平台</th>
+<th>首发分发形式</th>
+<th style="text-align: right;">单架构签名发布包目标</th>
+<th style="text-align: right;">冷启动 P95 目标</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Windows</td>
+<td>x64 NSIS 安装包，后续按需增加 ARM64</td>
+<td style="text-align: right;">≤10 MB</td>
+<td style="text-align: right;">≤1.5 秒</td>
+</tr>
+<tr class="even">
+<td>macOS</td>
+<td>Apple Silicon、Intel 分别提供 DMG</td>
+<td style="text-align: right;">每包 ≤12 MB</td>
+<td style="text-align: right;">≤1.5 秒</td>
+</tr>
+<tr class="odd">
+<td>Android</td>
+<td>优先 arm64-v8a APK，应用商店按需提交 AAB</td>
+<td style="text-align: right;">APK ≤15 MB</td>
+<td style="text-align: right;">≤2 秒</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>Windows 默认复用系统
+WebView2。缺少时走官方在线引导下载，并单独报告首次下载量。内网离线安装可另供运行时。</li>
+<li>Rust 发布版启用
+LTO、去调试符号、收窄依赖特性，比较不同优化级别的大小和冷启动。使用系统字体，按天或可见日期范围查询日历，长列表只渲染可见行。</li>
+<li>在同一台固定设备、同一系统版本上对比。冷启动从启动进程到可编辑首屏，至少
+30 次。测试含 1,000 项的日常库与迁移后 10,000
+项的压力库，离线也要打开首屏。</li>
+<li>桌面窗口静置 5 分钟后，进程树平均 CPU 目标小于单个逻辑核的
+1%，关闭窗口驻托盘后目标小于 0.3%。分别记录 Windows 私有工作集、macOS
+physical footprint、Android
+PSS，包含关联网页渲染进程，固定口径对比版本变化。</li>
+<li>内存先测空壳、清单首屏和日历峰值。切换列表与日历 100
+次，回到同一页面稳定 2
+分钟后检查有无持续增长。首个合格版本成为基线，后续同条件内存上涨超过 15%
+即拦截发布复查。</li>
+<li>安卓在同一网络、亮度和电量条件下做 8
+小时息屏对照，记录唤醒次数、流量和电量差，至少重复三轮。禁止用高频轮询或常驻唤醒模拟即时性。</li>
+</ul>
+</section>
+<section id="7-待办数据实时同步" class="level2">
+<h2>7. 待办数据实时同步</h2>
+<section id="71-正常路径" class="level3">
+<h3>7.1 正常路径</h3>
+<ol type="1">
+<li>手机或电脑修改任务，客户端在本地事务中写任务和待发送队列，立即反馈，不等待网络。</li>
+<li>在线时上传变更。服务端从登录凭据确定账号，检查权限、操作编号和对象版本。网页端、三端客户端和
+9 个可写 MCP 工具共用业务写入入口。5 个查询工具不产生任务变更。</li>
+<li>同一个数据库事务写入实体、工作区内递增变更序号和去重回执。事务提交后才通过
+SSE 发送最新序号，不在事件中携带任务正文。</li>
+<li>在线设备按上次游标分批取回变更，本地落库与游标推进原子执行。AI
+在电脑上新建的任务由此出现在手机上。</li>
+<li>恢复网络、切换前台、系统唤醒和 SSE
+重连时主动核对游标。连接建立时返回当前高水位，防止上传与订阅之间漏事件。流式代理需关闭缓冲，保活与超时配套。连续失败时退避，在线前台可低频降级检查。</li>
+</ol>
+</section>
+<section id="72-防止并发漏同步" class="level3">
+<h3>7.2 防止并发漏同步</h3>
+<p>服务端用写事务串行分配工作区内的提交序号。PostgreSQL
+锁定对应工作区的计数行，SQLite
+使用短写事务。先检查操作回执，再校验对象版本。版本不符时返回 409
+和当前内容。客户端比较原始字段、当前内容与本地草稿，能合并的差异用新操作编号提交，不能合并的保留两版供用户处理。写成功时在同一事务追加有序变更、删除标记和回执。禁止用时间戳或普通自增序列直接代表已提交的最后一条变更。</p>
+<p>假设本机已应用到 40，另一端刚提交了 41，本机上传返回
+42。如果直接将进度推进至 42，就会跳过 41。因此只有在从 40 拉回并成功应用
+41、42
+后才推进游标。上传回执可立即更新当前行，不能直接覆盖整台设备的同步进度。</p>
+<p>SSE
+仅负责提醒。订阅后先核对最新序号，等待事件时释放数据库连接。多进程
+PostgreSQL
+模式监听连接重建后，先恢复监听再核对序号。事件丢失、合并、乱序都由增量拉取修复。网页后台标签页按需共享连接或降低频率，避免空闲设备做无效拉取。</p>
+</section>
+<section id="73-正式版接口目标" class="level3">
+<h3>7.3 正式版接口目标</h3>
+<table>
+<thead>
+<tr class="header">
+<th>接口</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>GET /api/v2/snapshot</td>
+<td>分页初始化。所有页面绑定同一个快照版本，完成后从该版本补拉</td>
+</tr>
+<tr class="even">
+<td>GET /api/v2/events</td>
+<td>每个在线客户端一条 SSE 连接，事件只含工作区内变更序号</td>
+</tr>
+<tr class="odd">
+<td>GET /api/v2/changes?after=…</td>
+<td>按顺序返回变更、删除标记、下一游标和是否还有下一页</td>
+</tr>
+<tr class="even">
+<td>POST /api/v2/operations</td>
+<td>每项携带操作 ID、实体
+ID、基础版本和字段差异，返回已应用、重复或冲突</td>
+</tr>
+<tr class="odd">
+<td>GET /api/v2/capabilities</td>
+<td>建立连接前协商支持的同步版本、客户端最低版本、可用推送能力</td>
+</tr>
+<tr class="even">
+<td>POST /mcp</td>
+<td>OAuth 与个人令牌均通过相同地址访问 14
+个工具。写操作同样产生变更序号</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>本机待发送记录包含原始字段值、修改值和操作 ID。离线创建使用全局唯一
+ID，为现有 MCP 数字 ID
+保留兼容映射。重复提交不可重复创建或重复生成周期任务。</li>
+<li>不同字段并行编辑自动合并。相同字段同时修改保留两版供用户决定。删除后遇到离线编辑，先保留恢复副本，不自动复活已删除任务。</li>
+<li>服务端建议保留 90
+天增量和删除标记。过期游标触发重新初始化，先保存未上传队列，再按版本重放。账号切换时断开旧连接、清空内存状态，严禁跨账号重放。</li>
+<li>应用登录与 AI
+授权分离。应用使用独立的设备会话，凭据由系统安全存储保护，原生层持有同步网络连接。客户端只加载随包发布的界面，限制可调用的本机能力。登录任意自部署服务器不应赋予该服务器分发客户端程序的权限。</li>
+</ul>
+</section>
+<section id="74-同步验收" class="level3">
+<h3>7.4 同步验收</h3>
+<p>在客户端在线、连接已建立、网络往返不超过 100 毫秒的条件下，执行 100
+次跨端创建、完成、改期及 MCP 修改。目标为本地交互 P95 小于 100
+毫秒，服务器提交到另一台前台设备可见 P95 不超过 2
+秒。另测断网编辑、休眠重连、重复提交、权限吊销、旧游标和服务器重启。</p>
+</section>
+</section>
+<section id="8-后台提醒与小米设备" class="level2">
+<h2>8. 后台提醒与小米设备</h2>
+<table>
+<thead>
+<tr class="header">
+<th>状态</th>
+<th>预期行为</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>前台在线</td>
+<td>SSE 触发增量同步，按 2 秒目标验收</td>
+</tr>
+<tr class="even">
+<td>Windows、macOS 托盘在线</td>
+<td>Rust 负责接收变更和提醒。关闭窗口可释放
+WebView，完全退出后不承诺新消息实时到达</td>
+</tr>
+<tr class="odd">
+<td>Android 已同步的提醒</td>
+<td>本地排程，用户修改后重排。检查通知和精确闹钟权限，处理重启、时区修改和权限撤回</td>
+</tr>
+<tr class="even">
+<td>Android 息屏后其他端新增或改期</td>
+<td>有合规推送时发送必要提醒，恢复前台后补齐数据。没有推送通道时，无法保证及时获知新任务或取消旧提醒</td>
+</tr>
+<tr class="odd">
+<td>彻底离线</td>
+<td>可读写已有清单，重连后自动补传。展示待同步状态</td>
+</tr>
+</tbody>
+</table>
+<p>小米澎湃 OS 大陆版先按普通侧载 APK
+验收。小米推送需要符合应用审核和上架条件，企业内部场景可评估非公开上架。需要稳定后台通知且暂时无法上架时，可选配用户已有的通知渠道，默认关闭并隐藏待办正文。推送和本地提醒使用同一个提醒实例编号去重。Android
+省电策略下不能保证进程持续联网。</p>
+</section>
+<section id="9-客户端版本更新" class="level2">
+<h2>9. 客户端版本更新</h2>
+<ul>
+<li>Windows、macOS 使用 Tauri
+Updater。启动、从长时间休眠恢复或收到版本提示时检查版本，提供手动检查入口。按系统及
+CPU
+下载签名更新，验证成功后提示重启。安装前持久化队列，遇到失败保留可运行版本。</li>
+<li>桌面发行包额外走系统代码签名，macOS 对外发布走 Developer ID
+与公证。升级包签名私钥仅由发布流程持有。</li>
+<li>大陆 Android 直装版在应用内提示新版本，下载匹配 CPU、包名及签名的
+APK，经系统安装界面确认。商店版走各自更新机制。客户端不远程加载任意代码。</li>
+<li>新版本可通过活跃连接立即提示，普通升级允许稍后执行。更新源与用户输入的同步服务器地址分开。服务器至少兼容前一版协议，开始迁移前备份数据并做恢复测试。</li>
+</ul>
+</section>
+<section id="10-迁移与验收顺序" class="level2">
+<h2>10. 迁移与验收顺序</h2>
+<table>
+<thead>
+<tr class="header">
+<th>优先级</th>
+<th>交付与通过条件</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>P0 · 已验证</td>
+<td>Python + React
+最小任务流程，两种数据库通过同一契约和双向测试数据迁移</td>
+</tr>
+<tr class="even">
+<td>P0 · 服务</td>
+<td>在 Python 服务实现登录、账号隔离、后台权限、OAuth、个人令牌、配对与
+14 个 MCP 工具。用真实 Claude Code、Codex
+验证授权、查询、受限写入与吊销</td>
+</tr>
+<tr class="odd">
+<td>P1 · 数据</td>
+<td>有存量数据时，将旧工作区中的 JSON
+转换为实体表和变更日志。逐账号核对原任务
+ID、父子关系、重复链、标签、垃圾桶、提醒和授权。切换前演练失败恢复</td>
+</tr>
+<tr class="even">
+<td>P1 · 三端样板</td>
+<td>把 React 清单、日历和编辑器打入 Tauri
+三端，先测体积、内存、冷启动、输入法和 10,000
+条任务滚动，再迁移其他视图</td>
+</tr>
+<tr class="odd">
+<td>P2 · 能力与发布</td>
+<td>完成四象限、列表、看板、时间线及后台验收，验证离线队列、跨端更新、托盘、通知和签名升级。管理后台单独构建，客户端不包含后台依赖</td>
+</tr>
+</tbody>
+</table>
+<section id="101-首次部署" class="level3">
+<h3>10.1 首次部署</h3>
+<p>首次部署准备一个空的生产数据库与受限服务账号，为站点配置外部 HTTPS
+地址和独立初始管理员。执行正式结构迁移，启动
+API、静态网页与反向代理。核对站点域名、OAuth 发现端点、回环回调、SSE
+长连接和管理员登录，再以两个普通账号验证隔离。最后进行客户端授权和跨端验收。生产部署不使用双数据库验证工程的初始化脚本。</p>
+</section>
+<section id="102-已有数据的正式库切换" class="level3">
+<h3>10.2 已有数据的正式库切换</h3>
+<ol type="1">
+<li>先备份源库，并在隔离环境完整恢复。确认目标为空、结构版本一致、存储和目标连接均可用。</li>
+<li>开启维护窗口，先让在线设备提交积压，未上线设备保留原队列。再暂停网页、应用、MCP
+和定时任务写入，记录最终序号。</li>
+<li>使用与源、目标结构对应的迁移程序分批导入实体、授权、回执和变更记录。双数据库验证工程的复制脚本仅适用验证库。</li>
+<li>逐账号核对数量、关系、抽样内容、删除标记、授权和同步进度。若升级涉及不兼容的凭据或
+ID，保留映射并明确提示重新授权或重建缓存。</li>
+<li>切换连接配置，先以只读方式验证入口及两种 AI
+客户端，再放开写入。新库接受写入前可直接切回原库。新库已写入后先停写并核对差量，完成补偿再回退，避免丢失更新。</li>
+</ol>
+<p><strong>建议首批监控</strong>　每种部署模式的写事务
+P95、锁等待、连接池使用、每设备游标滞后、SSE
+重连、操作重放、冲突比例、提醒延迟和 MCP 调用失败率。日志按请求 ID
+串联，不保存密钥或任务正文。是否启用多进程、外部缓存或额外队列由真实瓶颈决定。</p>
+</section>
+</section>
+<section id="官方参考" class="level2">
+<h2>官方参考</h2>
+<ul>
+<li><a
+href="https://fastapi.tiangolo.com/tutorial/server-sent-events/">FastAPI
+事件流</a> · <a href="https://react.dev/reference/react/lazy">React
+按需加载</a> · <a
+href="https://docs.sqlalchemy.org/en/20/orm/extensions/asyncio.html">SQLAlchemy
+异步访问</a></li>
+<li><a href="https://sqlite.org/wal.html">SQLite WAL</a> · <a
+href="https://www.postgresql.org/docs/current/sql-listen.html">PostgreSQL
+LISTEN</a> · <a
+href="https://www.postgresql.org/docs/current/sql-notify.html">PostgreSQL
+NOTIFY</a> · <a
+href="https://alembic.sqlalchemy.org/en/latest/batch.html">Alembic
+批量迁移</a></li>
+<li><a href="https://v2.tauri.app/reference/webview-versions/">Tauri
+系统 WebView</a> · <a
+href="https://v2.tauri.app/distribute/windows-installer/">Windows
+安装方式与额外体积</a></li>
+<li><a href="https://v2.tauri.app/develop/plugins/develop-mobile/">Tauri
+移动插件</a> · <a
+href="https://v2.tauri.app/plugin/updater/">桌面更新签名</a> · <a
+href="https://v2.tauri.app/distribute/sign/macos/">macOS
+签名和公证</a></li>
+<li><a
+href="https://developer.android.com/build/configure-apk-splits">Android
+按 ABI 拆包</a> · <a
+href="https://developer.android.com/studio/publish/app-signing">应用签名</a>
+· <a
+href="https://developer.android.com/guide/playcore/in-app-updates">应用内更新</a></li>
+<li><a
+href="https://developer.android.com/training/monitoring-device-state/doze-standby">Android
+Doze</a> · <a
+href="https://developer.android.com/develop/background-work/services/alarms">闹钟与权限</a></li>
+<li><a
+href="https://dev.mi.com/xiaomihyperos/documentation/detail?pId=2057">小米推送接入要求</a>
+· <a
+href="https://dev.mi.com/xiaomihyperos/documentation/detail?pId=1533">小米通知栏消息</a></li>
+<li><a
+href="https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events">MDN
+服务端事件</a></li>
+</ul>
+</section>
+</section>
+</body>
+</html>

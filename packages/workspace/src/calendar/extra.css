@@ -1,0 +1,7 @@
+/* 原型之外的补充：落点预览，长按时不弹系统菜单。 */
+.cal-stage{-webkit-touch-callout:none}
+.cal-preview{position:absolute;left:2px;right:5px;z-index:6;padding:4px 7px;min-height:20px;overflow:hidden;pointer-events:none;font-size:12px;line-height:1.3;color:var(--blue);background:color-mix(in srgb,var(--blue) 14%,var(--bg));border:1px dashed var(--blue);border-radius:4px}
+.cal-ghost span{white-space:nowrap}
+/* 原型按“最后两列”着色，多日视图会把工作日当成周末。 */
+.cal-stage:not(.cal-phone) .cal-col{background-color:transparent}
+.cal-stage:not(.cal-phone) .cal-col.cal-weekend{background-color:color-mix(in srgb,var(--text) 1%,transparent)}
