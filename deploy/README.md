@@ -27,6 +27,15 @@ docker compose exec app rm /data/backup-20261225.tldb
 
 备份时服务可以继续运行，得到的是备份开始时已提交的完整内容，SQLite 尚在 WAL 中的部分也在内。不要用复制 `.db` 文件代替。备份含口令摘要和全部任务，按密码同等保管，并放到另一台机器。
 
+`backup.sh` 把上面几步合在一起：导出后先试恢复到临时库，成功才保存，并清理 30 天前的旧文件。每天运行时写入 `/etc/cron.d/tempolist-backup`：
+
+```
+PATH=/usr/local/bin:/usr/bin:/bin
+40 3 * * * root BACKUP_DIR=/var/backups/tempolist /opt/tempolist/deploy/backup.sh >> /var/log/tempolist-backup.log 2>&1
+```
+
+它只写到本机，另外安排一台机器定期取走。
+
 两种数据库的备份格式相同，可以互相恢复，但只能恢复到空库：
 
 ```sh
