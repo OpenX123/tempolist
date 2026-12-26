@@ -33,7 +33,7 @@ async def lock_site(s):
         await s.execute(text("SELECT pg_advisory_xact_lock(72001)"))
 
 
-async def prepare_site(db) -> str | None:
+async def prepare_site(db, code: str) -> str | None:
     """启动时确保有实例编号。未初始化则换发初始化码并返回明文，库里只存摘要。"""
     async with db.write() as s:
         await lock_site(s)
@@ -42,7 +42,7 @@ async def prepare_site(db) -> str | None:
             await set_site(s, instance_id=str(uuid4()))
         if site["setup_done"]:
             return None
-        code = new_code()
+        code = code or new_code()
         await set_site(s, setup_code_hash=digest(code))
     return code
 

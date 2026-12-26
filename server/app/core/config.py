@@ -23,6 +23,7 @@ class Settings:
     smtp_url: str = ""  # smtp://user:pass@host:587 或 smtps://…
     smtp_from: str = ""
     change_retention_days: int = 90
+    setup_code: str = ""  # 部署脚本每次启动生成，让多个进程打印同一个初始化码
 
     @staticmethod
     def from_env() -> "Settings":
@@ -35,5 +36,6 @@ class Settings:
             admin_dist=Path(e.get("ADMIN_DIST", d.admin_dist)),
             smtp_url=e.get("SMTP_URL", ""),
             smtp_from=e.get("SMTP_FROM", ""),
+            setup_code=e.get("SETUP_CODE", ""),
             change_retention_days=int(e.get("CHANGE_RETENTION_DAYS", d.change_retention_days)),
         )

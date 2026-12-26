@@ -29,8 +29,7 @@ log = logging.getLogger("uvicorn.error")
 @asynccontextmanager
 async def lifespan(app):
     app.state.throttle = Throttle()
-    # shortcut: 多进程各自换发，以最后打印的一条为准。初始化完成后不再出现。
-    code = await prepare_site(app.state.db)
+    code = await prepare_site(app.state.db, app.state.settings.setup_code)
     if code:
         print(f"\n时序清单尚未初始化\n初始化码（仅本次启动有效）：{code}\n"
               f"打开 {app.state.settings.public_url}/#/setup 完成设置\n", flush=True)

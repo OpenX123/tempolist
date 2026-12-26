@@ -1,10 +1,15 @@
 """站点初始化、注册登录与账号恢复。编号对应 docs/04-功能规范/01-站点与工作区.md。"""
 import asyncio
+import os
 import re
+import signal
+import subprocess
+import sys
 import threading
 from contextlib import asynccontextmanager
 from dataclasses import replace
 from email import message_from_bytes, policy
+from pathlib import Path
 from uuid import uuid4
 
 import httpx
@@ -110,6 +115,30 @@ async def test_restart_before_setup_replaces_code(settings, capsys):  # ACC-01
         typed = new.replace("-", " ").lower()  # 手抄时的大小写和分隔不影响
         r = await http.post(f"{API}/setup", json=setup_body(typed))
         assert r.status_code == 200 and r.json()["user"]["email"] == "owner@example.com"
+
+
+def test_every_worker_prints_the_same_code(database_url):  # ACC-01
+    """用部署脚本真实启动两个进程。各打印各的码时，只有后写入的能用。"""
+    server = Path(__file__).resolve().parents[1]
+    env = os.environ | {"DATABASE_URL": database_url, "PUBLIC_URL": "http://127.0.0.1", "HOST": "127.0.0.1", "PORT": "0",
+                        "WORKERS": "2", "PATH": f"{Path(sys.executable).parent}:{os.environ['PATH']}"}
+    workers = 1 if database_url.startswith("sqlite") else 2
+    run = subprocess.Popen(["sh", "../deploy/entrypoint.sh"], cwd=server, env=env, text=True, start_new_session=True,
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    timer = threading.Timer(20, os.killpg, (run.pid, signal.SIGKILL))
+    timer.start()
+    codes, ready = [], 0
+    try:
+        for line in run.stdout:
+            codes += CODE.findall(line)
+            ready += "Application startup complete" in line
+            if ready == workers:
+                break
+    finally:
+        timer.cancel()
+        os.killpg(run.pid, signal.SIGKILL)
+        run.wait()
+    assert len(codes) == workers and len(set(codes)) == 1
 
 
 async def test_bad_setup_input_keeps_code(settings, capsys):
