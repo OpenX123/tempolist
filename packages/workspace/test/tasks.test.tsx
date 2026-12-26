@@ -381,6 +381,18 @@ test('D01 检查项决定进度，无检查项时滑块到 100% 完成', async (
   await waitFor(() => expect(repo.state.task[b]).toMatchObject({ progress: 100, status: 'done' }))
 })
 
+test('任务时区与当前时区不同时，详情标明是哪里的时刻', async () => {
+  const w = build()
+  const away = w.task('越洋会议', { start_time: '10:00' })
+  w.task('本地会议', { start_time: '11:00' })
+  w.state.task[away].timezone = 'America/New_York'
+  await open(w.state)
+  await user.click(row('越洋会议'))
+  expect(button(/10:00（纽约时间）/)).toBeTruthy()
+  await user.click(row('本地会议'))
+  expect(screen.queryByText(/时间）/)).toBeNull()
+})
+
 test('D02 子任务继承清单和日期，超过五级时拒绝，可回到父项', async () => {
   const w = build()
   const work = w.list('工作项目')

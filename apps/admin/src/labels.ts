@@ -43,7 +43,7 @@ export const TOOLS: Record<string, string> = {
   save_tag: '新建标签或重命名标签',
 }
 
-export const time = (t: string | null) => (t ? new Date(t).toLocaleString('sv-SE') : '')
+export const time = (t: string | null) => (t ? new Date(t).toLocaleString('sv-SE', { timeZone: 'Asia/Shanghai' }) : '')
 
 /** 工具清单只写增减，十几个名字并排看不出改了哪个。 */
 export function describeTools(before: string[], after: string[]): string {

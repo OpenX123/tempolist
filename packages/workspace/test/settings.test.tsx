@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { localNow } from '@tempolist/domain'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 const spies = vi.hoisted(() => {
@@ -52,6 +53,18 @@ test('外观和显示偏好即时生效并落盘', async () => {
   expect(await repo.getMeta('prefs')).toMatchObject(want)
   expect(button('深色').getAttribute('aria-pressed')).toBe('true')
   expect(button('显示描述').getAttribute('aria-pressed')).toBe('true')
+})
+
+test('时区可手动选择，也可使用系统时区', async () => {
+  const repo = await open()
+  const zone = screen.getByRole('combobox', { name: '时区' }) as HTMLSelectElement
+  expect(zone.value).toBe('Asia/Shanghai')
+  await user.selectOptions(zone, 'Asia/Tokyo')
+  expect(useApp.getState()).toMatchObject({ timezone: 'Asia/Tokyo', today: localNow('Asia/Tokyo').day })
+  expect(await repo.getMeta('prefs')).toMatchObject({ timezone: 'Asia/Tokyo' })
+  await user.selectOptions(zone, screen.getByRole('option', { name: /使用系统时区/ }))
+  expect(useApp.getState().timezone).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone)
+  expect(zone.value).toBe('system')
 })
 
 test('后台入口只给管理员，账号入口可用', async () => {

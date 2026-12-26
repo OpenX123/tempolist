@@ -1,5 +1,5 @@
 import {
-  RuleError, applyLocal, emptyState, localNow, mergeChanges, undo as undoMutations,
+  DEFAULT_ZONE, RuleError, applyLocal, emptyState, localNow, mergeChanges, undo as undoMutations,
 } from '@tempolist/domain'
 import type { GroupBy, Mutation, Scope, SortBy, State } from '@tempolist/domain'
 import type { Repo, WorkspaceInfo } from '@tempolist/storage'
@@ -24,11 +24,12 @@ export interface Prefs {
   views: Partial<Record<Scope, ViewMode>>
   collapsed: Record<string, boolean>
   calendar: Record<string, unknown> // 由 calendar 模块定义
+  timezone: string | null // 'system' 为使用本机系统时区。账号选定的时区在账号上，本地工作区选定的存在这里
   notifyInactiveContent: boolean // 非活跃账号的提醒是否显示任务内容，默认隐藏
 }
 export const defaultPrefs: Prefs = {
   theme: 'light', accent: '#4c73f9', showCounts: true, showCompleted: true, showDescription: false, fabLeft: false,
-  groupBy: 'list', sortBy: 'default', views: {}, collapsed: {}, calendar: {}, notifyInactiveContent: false,
+  groupBy: 'list', sortBy: 'default', views: {}, collapsed: {}, calendar: {}, timezone: null, notifyInactiveContent: false,
 }
 
 export type Anchor = DOMRect | null
@@ -40,7 +41,8 @@ export interface AppState {
   info: WorkspaceInfo | null
   state: State
   prefs: Prefs
-  today: string // 工作区时区的自然日，跨日自动更新
+  timezone: string // 当前采用的时区
+  today: string // 该时区的自然日，跨日自动更新
   sync: SyncStatus
   module: ModuleName
   scope: Scope
@@ -52,10 +54,26 @@ export interface AppState {
 }
 
 export const useApp = create<AppState>(() => ({
-  repo: null, info: null, state: emptyState(), prefs: defaultPrefs, today: localNow('Asia/Shanghai').day, sync: localStatus,
+  repo: null, info: null, state: emptyState(), prefs: defaultPrefs, timezone: DEFAULT_ZONE, today: localNow(DEFAULT_ZONE).day, sync: localStatus,
   module: 'tasks', scope: 'today', selectedId: null, multi: null, folded: false, panels: [], toast: null,
 }))
 const { getState: get, setState: set } = useApp
+
+/** 本机系统时区。只有用户选了“使用系统时区”才采用。 */
+export function deviceZone(): string {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
+  return zone && zone !== 'Etc/Unknown' ? zone : DEFAULT_ZONE
+}
+// 旧版把设备时区写进了本地工作区的 info.timezone，所以本地工作区不看它。
+const zoneOf = (info: WorkspaceInfo, prefs: Prefs) =>
+  prefs.timezone === 'system' ? deviceZone() : info.kind === 'account' ? info.timezone : prefs.timezone ?? DEFAULT_ZONE
+/** 时区或日期变了就更新。 */
+export function refreshClock(): void {
+  const { info, prefs, timezone, today } = get()
+  if (!info) return
+  const zone = zoneOf(info, prefs), { day } = localNow(zone)
+  if (zone !== timezone || day !== today) set({ timezone: zone, today: day })
+}
 
 let seq = 0
 let release: (() => void) | null = null
@@ -63,12 +81,13 @@ let release: (() => void) | null = null
 /** 激活一个工作区。先清空上一个工作区在内存中的任务、选中项、草稿和面板，迟到的旧结果不会写入新工作区。 */
 export async function activate(repo: Repo): Promise<void> {
   deactivate()
-  const [state, prefs] = await Promise.all([repo.load(), repo.getMeta<Partial<Prefs>>('prefs')])
+  const [state, saved] = await Promise.all([repo.load(), repo.getMeta<Partial<Prefs>>('prefs')])
   release = repo.subscribe((changes) => {
     if (get().repo === repo) set({ state: mergeChanges(get().state, changes) })
   })
+  const prefs = { ...defaultPrefs, ...saved }, timezone = zoneOf(repo.info, prefs)
   set({
-    repo, info: repo.info, state, prefs: { ...defaultPrefs, ...prefs }, today: localNow(repo.info.timezone).day,
+    repo, info: repo.info, state, prefs, timezone, today: localNow(timezone).day,
     sync: { ...localStatus, phase: repo.info.kind === 'local' ? 'local' : 'offline' },
   })
 }

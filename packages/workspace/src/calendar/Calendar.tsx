@@ -28,7 +28,7 @@ export default function Calendar() {
   const tasks = useApp((s) => s.state.task)
   const lists = useApp((s) => s.state.list)
   const today = useApp((s) => s.today)
-  const timezone = useApp((s) => s.info?.timezone ?? 'Asia/Shanghai')
+  const timezone = useApp((s) => s.timezone)
   const saved = useApp((s) => s.prefs.calendar) as Partial<CalPrefs>
   const prefs = useMemo(() => ({ ...calDefaults, ...saved }), [saved])
   const mobile = useMobile()
@@ -84,7 +84,8 @@ export default function Calendar() {
   }
   const move = async (t: Task, drop: Drop) => {
     if ((Object.keys(drop) as (keyof Drop)[]).every((k) => drop[k] === t[k])) return
-    const ok = await run((s) => updateTask(s, t.id, drop), `已改到 ${scheduleLabel({ ...t, ...drop }, today)}`)
+    const retimed = drop.start_time !== undefined && drop.start_time !== t.start_time // 新时刻按当前时区算
+    const ok = await run((s) => updateTask(s, t.id, retimed ? { ...drop, timezone } : drop), `已改到 ${scheduleLabel({ ...t, ...drop }, today)}`)
     if (ok && mobile) setArrange(false)
   }
   const { drag, selected, handlers } = useDrag(stage, {

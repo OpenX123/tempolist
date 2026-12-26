@@ -23,8 +23,8 @@ export function scopeDefaults(): Draft {
   return {}
 }
 function recognize(text: string, day?: string | null): Parsed {
-  const { info, state } = useApp.getState()
-  return parseQuick(text, { now: localNow(info!.timezone), tags: Object.values(state.tag), day: day ?? undefined })
+  const { timezone, state } = useApp.getState()
+  return parseQuick(text, { now: localNow(timezone), tags: Object.values(state.tag), day: day ?? undefined })
 }
 /** 手动选择优先于识别结果，识别结果优先于入口默认值。 */
 function compose({ base, fixedDay }: Form, text: string, picked: Draft = {}): TaskDraft {
@@ -37,10 +37,10 @@ const extras = (s: { remind_before?: number | null; repeat?: Repeat | null }): s
   [s.remind_before ? remindLabel(s.remind_before) : '', s.repeat ? REPEATS[s.repeat] : ''].filter(Boolean)
 
 async function save(draft: TaskDraft): Promise<boolean> {
-  const { info, state } = useApp.getState()
+  const { timezone, state } = useApp.getState()
   let id = ''
   const ok = await run((s) => {
-    const m = createTask(s, draft, info!.timezone)
+    const m = createTask(s, draft, timezone)
     id = m[0].id
     return m
   }, `已添加至「${state.list[draft.list_id ?? '']?.name ?? '收集箱'}」`)
@@ -54,7 +54,7 @@ const isEnter = (e: KeyboardEvent) => e.key === 'Enter' && !e.nativeEvent.isComp
 
 function QuickForm({ close, ...form }: Form & { close: () => void }) {
   const mobile = useMobile()
-  const { state, today, info } = useApp()
+  const { state, today, info, timezone } = useApp()
   const [text, setText] = useState(form.text ?? '')
   const [note, setNote] = useState(form.base.description ?? '')
   const [picked, setPicked] = useState<Draft>({})
@@ -63,7 +63,7 @@ function QuickForm({ close, ...form }: Form & { close: () => void }) {
   const dateButton = useRef<HTMLButtonElement>(null)
   const busy = useRef(false)
   const pick = (patch: Draft) => setPicked((p) => ({ ...p, ...patch }))
-  const pickDate = () => openDatePicker({ ...NO_SCHEDULE, timezone: info!.timezone, ...draft }, pick, dateButton.current!)
+  const pickDate = () => openDatePicker({ ...NO_SCHEDULE, timezone, ...draft }, pick, dateButton.current!)
   useEffect(() => {
     const el = form.focusNote ? noteBox.current! : input.current!
     el.focus()

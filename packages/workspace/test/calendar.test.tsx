@@ -250,6 +250,17 @@ describe('排期与拖动', () => {
     expect(openQuickAdd).not.toHaveBeenCalled()
     expect(document.querySelector('.cal-schedule')).toBeTruthy()
   })
+  it('拖到新时刻按当前时区算，只换日期保持任务原时区', async () => {
+    const id = add('越洋会议', { due_date: '2026-12-22', start_time: '10:00' })
+    s.task[id].timezone = 'America/New_York'
+    await show()
+    await drag(block(id)!, at(1, 10.2), at(2, 10.2))
+    await drop(block(id)!, at(2, 10.2))
+    expect([...plan(id), task(id).timezone]).toEqual(['2026-12-23', '10:00', null, 'America/New_York'])
+    await drag(block(id)!, at(2, 10.2), at(2, 14.2))
+    await drop(block(id)!, at(2, 14.2))
+    expect([...plan(id), task(id).timezone]).toEqual(['2026-12-23', '14:00', null, 'Asia/Shanghai'])
+  })
   it('全天与定时互转，拖出日历不改动，写入失败保持原样', async () => {
     const id = add('浇水', { due_date: '2026-12-21', remind_time: '09:00' })
     await show()

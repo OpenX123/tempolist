@@ -39,7 +39,7 @@ vi.mock('../src/ai', async () => {
 })
 
 const { AccountGate, openAccounts } = await import('../src/account')
-const { useGate } = await import('../src/account/session')
+const { refreshTimezone, setTimezone, useGate } = await import('../src/account/session')
 const { deactivate, useApp } = await import('../src/store')
 const { PanelHost, ToastHost } = await import('../src/ui')
 
@@ -71,6 +71,11 @@ const start = (url = '/') => {
   history.replaceState(null, '', url)
   return render(<AccountGate><Child /></AccountGate>)
 }
+/** 让设备报告另一个时区。 */
+const deviceIn = (timeZone: string) => {
+  const real = Intl.DateTimeFormat.prototype.resolvedOptions
+  vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockImplementation(function (this: Intl.DateTimeFormat) { return { ...real.call(this), timeZone } })
+}
 const user = userEvent.setup()
 const field = (name: string | RegExp) => screen.findByLabelText(name)
 
@@ -92,16 +97,59 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = () => {}
   globalThis.ResizeObserver ??= class { observe() {} disconnect() {} unobserve() {} } as any
 })
-afterEach(() => { cleanup(); deactivate(); useGate.setState({ phase: 'idle' }) })
+afterEach(() => { cleanup(); deactivate(); useGate.setState({ phase: 'idle' }); vi.restoreAllMocks() })
 
 test('首次打开直接进入本地工作区，不请求网络也不提示注册', async () => { // LOC-01
   start()
   await screen.findByText('工作区 local-0')
   expect(disk.list).toHaveLength(1)
-  expect(disk.list[0].timezone).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone)
+  expect(useApp.getState().timezone).toBe('Asia/Shanghai')
   expect(disk.active).toBe('local-0')
   expect(api.calls).toEqual([])
   expect(screen.queryByText(/注册|登录/)).toBeNull()
+})
+
+test('时区默认上海，不读设备时区，旧版记下的设备时区也不再采用', async () => {
+  deviceIn('America/Chicago')
+  disk.list = [local({ timezone: 'America/Chicago' })]
+  start()
+  await screen.findByText('工作区 local-x')
+  expect(useApp.getState().timezone).toBe('Asia/Shanghai')
+})
+
+test('只有选了使用系统时区才跟随设备，且不改账号时区', async () => {
+  deviceIn('America/Chicago')
+  disk.list = [account()]
+  start()
+  await screen.findByText('工作区 site-1/u1/w-u1')
+  expect(useApp.getState().timezone).toBe('Asia/Tokyo')
+  await act(() => setTimezone('system'))
+  expect(useApp.getState().timezone).toBe('America/Chicago')
+  expect(api.calls.filter((c) => c.call === 'PATCH /auth/me')).toEqual([])
+})
+
+test('账号时区存到服务器并记在本机，失败时不变', async () => {
+  disk.list = [account()]
+  start()
+  await screen.findByText('工作区 site-1/u1/w-u1')
+  await act(() => setTimezone('Europe/London'))
+  expect(api.calls.find((c) => c.call === 'PATCH /auth/me')).toMatchObject({ body: { timezone: 'Europe/London' }, token: 'token-u1' })
+  expect([useApp.getState().timezone, disk.list[0].timezone, disk.list[0].token]).toEqual(['Europe/London', 'Europe/London', 'token-u1'])
+  api.handle = () => ({ status: 503, code: 'down', message: '暂时不可用' })
+  await expect(setTimezone('Asia/Seoul')).rejects.toThrow('暂时不可用')
+  expect([useApp.getState().timezone, disk.list[0].timezone]).toEqual(['Europe/London', 'Europe/London'])
+})
+
+test('其他设备改过的账号时区会同步过来，离线时保持原样', async () => {
+  disk.list = [account()]
+  start()
+  await screen.findByText('工作区 site-1/u1/w-u1')
+  api.handle = () => ({ ...signedIn(), workspace: { id: 'w-u1', timezone: 'Asia/Shanghai' } })
+  await act(() => refreshTimezone())
+  expect([useApp.getState().timezone, disk.list[0].timezone]).toEqual(['Asia/Shanghai', 'Asia/Shanghai'])
+  api.handle = () => { throw new TypeError('offline') }
+  await act(() => refreshTimezone())
+  expect(useApp.getState().timezone).toBe('Asia/Shanghai')
 })
 
 test('重启后恢复上次的工作区，已迁走的本地工作区不再打开', async () => {
@@ -244,6 +292,7 @@ test('初始化向导建立站点并登录', async () => { // ACC-01
   await user.click(screen.getByRole('button', { name: '完成设置' }))
   await screen.findByText('工作区 site-1/u1/w-u1')
   expect(api.calls.at(-1)).toMatchObject({ call: 'POST /setup', body: { code: 'aaaa-bbbb-cccc', name: '站长', registration: 'closed', site_name: '小站' } })
+  expect(api.calls.at(-1)!.body).not.toHaveProperty('timezone')
 })
 
 test('已初始化的站点打开初始化地址时转到登录', async () => {

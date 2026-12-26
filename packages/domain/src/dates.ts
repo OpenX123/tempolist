@@ -1,5 +1,8 @@
 import type { Repeat } from './types'
 
+/** 默认时区。设备时区只在用户选择后采用。 */
+export const DEFAULT_ZONE = 'Asia/Shanghai'
+
 const pad = (n: number) => String(n).padStart(2, '0')
 const utc = (day: string) => new Date(day + 'T00:00:00Z')
 const fmt = (d: Date) => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`

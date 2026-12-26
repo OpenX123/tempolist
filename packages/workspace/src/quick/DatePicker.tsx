@@ -24,6 +24,7 @@ function TimeInput({ label, value, unset = '无', onChange }: { label: string; v
 
 function Picker({ value, onApply, close }: { value: Schedule; onApply: Apply; close: () => void }) {
   const today = useApp((s) => s.today)
+  const timezone = useApp((s) => s.timezone)
   const mobile = useMobile()
   const [day, setDay] = useState(value.due_date ?? today)
   const [month, setMonth] = useState(day.slice(0, 7) + '-01')
@@ -59,8 +60,9 @@ function Picker({ value, onApply, close }: { value: Schedule; onApply: Apply; cl
     try {
       if (range && !(start && end)) throw new RuleError('range', '请填写有效的起止时刻')
       if (!start && remindAt === '') throw new RuleError('remind', '请选择提醒时刻')
+      const same = (start || null) === value.start_time && remindAt === value.remind_time // 没改时刻就保持原时区
       const next = checkSchedule({
-        due_date: day, start_time: start || null, end_time: range ? end : null, timezone: value.timezone, remind_before: ahead, remind_time: remindAt, repeat,
+        due_date: day, start_time: start || null, end_time: range ? end : null, timezone: same ? value.timezone : timezone, remind_before: ahead, remind_time: remindAt, repeat,
         repeat_anchor: day === value.due_date && repeat === value.repeat ? value.repeat_anchor : null,
       })
       void apply(next)

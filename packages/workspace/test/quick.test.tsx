@@ -259,6 +259,20 @@ describe('日期面板', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
+  test('改时刻按当前时区算，只改日期保持任务原时区', async () => {
+    const id = task(full)
+    state.task[id].timezone = 'America/New_York'
+    const repo = await open('today')
+    edit(id)
+    await user.click(picker().getByRole('button', { name: '明天' }))
+    await user.click(picker().getByRole('button', { name: '确定' }))
+    await waitFor(() => expect(repo.state.task[id]).toMatchObject({ due_date: addDays(today, 1), timezone: 'America/New_York' }))
+    edit(id)
+    setTime('开始时间', '08:00')
+    await user.click(picker().getByRole('button', { name: '确定' }))
+    await waitFor(() => expect(repo.state.task[id]).toMatchObject({ start_time: '08:00', timezone: 'Asia/Shanghai' }))
+  })
+
   test('切到时间段补齐起止，切回日期去掉结束', async () => {
     const id = task({ title: '评审', due_date: today })
     const repo = await open('today')

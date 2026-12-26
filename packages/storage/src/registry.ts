@@ -1,5 +1,5 @@
 // 注册库：本机记住的工作区、当前活动项和设备标识。任务内容在各工作区自己的库里。
-import { newId } from '@tempolist/domain'
+import { DEFAULT_ZONE, newId } from '@tempolist/domain'
 import Dexie from 'dexie'
 import type { Table } from 'dexie'
 import type { WorkspaceInfo } from './index'
@@ -29,7 +29,7 @@ export function deviceId(): Promise<string> {
     return value
   })
 }
-export async function createLocalWorkspace(timezone = Intl.DateTimeFormat().resolvedOptions().timeZone): Promise<WorkspaceInfo> {
+export async function createLocalWorkspace(timezone = DEFAULT_ZONE): Promise<WorkspaceInfo> {
   const info = localInfo(timezone)
   await saveWorkspace(info)
   return info

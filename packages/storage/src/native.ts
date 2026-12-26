@@ -1,5 +1,5 @@
 // 安装版的存储。数据库、待发队列和提醒计划都在 Rust（apps/client/src-tauri/core），这里转发调用，并留一份界面用的内容。
-import { RuleError, mergeChanges, newId } from '@tempolist/domain'
+import { DEFAULT_ZONE, RuleError, mergeChanges, newId } from '@tempolist/domain'
 import type { Change, Mutation, OpResult, State } from '@tempolist/domain'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
@@ -47,7 +47,7 @@ export const saveWorkspace = (info: WorkspaceInfo): Promise<void> => call('save_
 export const getActiveKey = (): Promise<string | null> => call('active')
 export const setActiveKey = (key: string | null): Promise<void> => call('activate', { key })
 export const deviceId = (): Promise<string> => call('device_id')
-export async function createLocalWorkspace(timezone = Intl.DateTimeFormat().resolvedOptions().timeZone): Promise<WorkspaceInfo> {
+export async function createLocalWorkspace(timezone = DEFAULT_ZONE): Promise<WorkspaceInfo> {
   const info = localInfo(timezone)
   await saveWorkspace(info)
   return info

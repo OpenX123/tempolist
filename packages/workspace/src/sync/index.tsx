@@ -62,7 +62,7 @@ export function openSyncCenter(): void {
 function SyncCenter() {
   const { phase, pending, conflicts, last_synced_at } = useApp((s) => s.sync)
   const repo = useApp((s) => s.repo)
-  const zone = useApp((s) => s.info?.timezone)
+  const zone = useApp((s) => s.timezone)
   const [list, setList] = useState<StoredConflict[]>([])
   useEffect(() => {
     if (!repo || phase === 'local' || !('conflicts' in repo)) return

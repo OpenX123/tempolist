@@ -1,9 +1,9 @@
-import { localNow } from '@tempolist/domain'
 import { Suspense, lazy, useEffect } from 'react'
 import { AccountGate, openAccounts } from './account'
+import { refreshTimezone } from './account/session'
 import { openReminders, startReminders } from './reminders'
 import { openSettings } from './settings/Settings'
-import { navigate, select, useApp } from './store'
+import { navigate, refreshClock, select, useApp } from './store'
 import type { ModuleName } from './store'
 import { FirstLoad, SyncButton, startSync } from './sync'
 import { Detail } from './tasks/Detail'
@@ -53,15 +53,16 @@ function useWorkspaceRuntime() {
   useEffect(() => {
     if (!repo) return
     const stops = [startSync(repo), startReminders()]
-    const tick = () => {
-      const { day } = localNow(repo.info.timezone)
-      if (day !== useApp.getState().today) useApp.setState({ today: day })
+    void refreshTimezone()
+    const timer = setInterval(refreshClock, 30_000)
+    const shown = () => {
+      refreshClock()
+      if (!document.hidden) void refreshTimezone()
     }
-    const timer = setInterval(tick, 30_000)
-    document.addEventListener('visibilitychange', tick)
+    document.addEventListener('visibilitychange', shown)
     return () => {
       clearInterval(timer)
-      document.removeEventListener('visibilitychange', tick)
+      document.removeEventListener('visibilitychange', shown)
       stops.forEach((stop) => stop())
     }
   }, [repo])

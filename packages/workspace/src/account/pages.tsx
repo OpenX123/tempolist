@@ -5,7 +5,7 @@ import { notify } from '../store'
 import { useLayer } from '../ui'
 import { leavePage, toPage } from './route'
 import type { PageName } from './route'
-import { offerMigration, probe, reason, signIn, deviceTimezone } from './session'
+import { offerMigration, probe, reason, signIn } from './session'
 import type { Site } from './session'
 
 type Fields = Record<string, string>
@@ -38,7 +38,7 @@ const NewPassword = ({ label = '密码' }) => <Field label={label} name="passwor
 interface PageProps { site: Site; params: URLSearchParams; go: (page: PageName, more?: Fields) => void; done: () => void }
 
 function Setup({ site, done }: PageProps) {
-  const form = useSubmit(async (data) => { await signIn(site.server, '/setup', { ...data, timezone: deviceTimezone() }); done() })
+  const form = useSubmit(async (data) => { await signIn(site.server, '/setup', data); done() })
   return (
     <form className="siteForm" onSubmit={form.onSubmit}>
       <h2>设置站点</h2>
@@ -85,7 +85,7 @@ function Login({ site, params, go, done }: PageProps) {
 }
 
 function Register({ site, go, done }: PageProps) {
-  const form = useSubmit(async (data) => { await signIn(site.server, '/auth/register', { ...data, timezone: deviceTimezone() }); done() })
+  const form = useSubmit(async (data) => { await signIn(site.server, '/auth/register', data); done() })
   const back = <div className="siteLinks"><button type="button" onClick={() => go('login')}>已有账号，去登录</button></div>
   if (site.registration === 'closed') return <div className="siteForm"><h2>注册</h2><p className="siteNote">{site.site_name}已关闭注册，请联系管理员</p>{back}</div>
   return (

@@ -137,7 +137,7 @@ function System() {
 function Reminders() {
   const state = useApp((s) => s.state)
   const today = useApp((s) => s.today)
-  const timezone = useApp((s) => s.info?.timezone ?? 'Asia/Shanghai')
+  const timezone = useApp((s) => s.timezone)
   const full = useApp((s) => s.prefs.notifyInactiveContent)
   const list = useMemo(() => {
     const end = toInstant(addDays(today, 1), '00:00', timezone).toISOString()

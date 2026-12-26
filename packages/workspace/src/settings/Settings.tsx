@@ -1,11 +1,14 @@
-import { Suspense, lazy } from 'react'
+import { DEFAULT_ZONE } from '@tempolist/domain'
+import { Suspense, lazy, useState } from 'react'
 import { openAccounts } from '../account'
 import { openSecurity } from '../account/Security'
+import { reason, setTimezone } from '../account/session'
 import { AiSync } from '../ai/Access'
 import { openReminders } from '../reminders'
-import { closePanel, openPanel, setPrefs, useApp } from '../store'
+import { closePanel, deviceZone, notify, openPanel, setPrefs, useApp } from '../store'
 import type { Prefs } from '../store'
 import { Choice, Icon, IconButton } from '../ui'
+import { COMMON_ZONES, zoneName } from './zones'
 
 const DataSettings = lazy(() => import('../transfer').then((m) => ({ default: m.DataSettings })))
 
@@ -37,6 +40,7 @@ function Settings() {
       {who?.role === 'admin' && (
         <a className="choice" href={`${info!.server_url}/admin`} target="_blank" rel="noreferrer"><Icon name="slidershorizontal" /><span>管理后台</span></a>
       )}
+      <Timezone />
       <h3>外观</h3>
       <div className="types">
         {THEMES.map(([theme, icon, label]) => (
@@ -56,6 +60,35 @@ function Settings() {
         <Choice key={key} icon={<Icon name={icon} />} on={prefs[key]} onClick={() => setPrefs({ [key]: !prefs[key] })}>{label}</Choice>
       ))}
     </div>
+  )
+}
+
+function Timezone() {
+  const timezone = useApp((s) => s.timezone)
+  const value = useApp((s) => (s.prefs.timezone === 'system' ? 'system' : s.timezone))
+  const account = useApp((s) => s.info?.kind === 'account')
+  const [busy, setBusy] = useState(false)
+  const others = new Set(Intl.supportedValuesOf?.('timeZone'))
+  others.add(timezone)
+  const change = async (choice: string) => {
+    setBusy(true)
+    await setTimezone(choice).catch((e) => notify(`时区没有更改。${reason(e)}`))
+    setBusy(false)
+  }
+  return (
+    <>
+      <h3>时区</h3>
+      <div className="zone">
+        <select aria-label="时区" value={value} disabled={busy} onChange={(e) => void change(e.target.value)}>
+          {/* 手机打开列表时会滚到选中项，系统时区排在默认的上海下面才看得见 */}
+          <option value={DEFAULT_ZONE}>{zoneName(DEFAULT_ZONE)}</option>
+          <option value="system">使用系统时区（{zoneName(deviceZone())}）</option>
+          <optgroup label="常用">{Object.entries(COMMON_ZONES).filter(([id]) => id !== DEFAULT_ZONE).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</optgroup>
+          <optgroup label="其他">{[...others].filter((id) => !COMMON_ZONES[id]).map((id) => <option key={id} value={id}>{id}</option>)}</optgroup>
+        </select>
+        <small>决定“今天”从几点开始，以及新任务的提醒时刻。已有任务保持原来的时间。{account && '选定的时区各设备和 AI 通用，“使用系统时区”只对这台设备生效。'}</small>
+      </div>
+    </>
   )
 }
 

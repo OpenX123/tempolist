@@ -5,6 +5,7 @@ import type { ChecklistItem, State, Task } from '@tempolist/domain'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, PointerEvent, Ref, TextareaHTMLAttributes } from 'react'
 import { fullDate, scheduleLabel } from '../quick/format'
+import { zoneName } from '../settings/zones'
 import { run, select, useApp } from '../store'
 import { Icon, IconButton, useMobile } from '../ui'
 import { addSubtask, editDate, openTask, patchTask } from './actions'
@@ -117,6 +118,7 @@ function Body({ task }: { task: Task }) {
   const { id } = task
   const state = useApp((s) => s.state)
   const today = useApp((s) => s.today)
+  const timezone = useApp((s) => s.timezone)
   const items = useMemo(() => checklistOf(state, id), [state.checklist, id])
   const children = useMemo(() => childrenOf(state, id).filter((t) => !t.deleted_at), [state.task, id])
   const comments = useMemo(() => Object.values(state.comment).filter((c) => c.task_id === id).sort((a, b) => a.created_at.localeCompare(b.created_at)), [state.comment, id])
@@ -131,7 +133,9 @@ function Body({ task }: { task: Task }) {
   const addCheck = <IconButton icon={mobile ? 'list' : 'listchecks'} label="添加检查事项" onClick={() => newItem.current?.focus()} />
   const more = <IconButton icon="ellipsis" label="更多操作" size={22} onClick={(e) => openTaskMenu(id, e.currentTarget)} />
   const listName = <>{list ? list.icon : <Icon name="inbox" size={16} />}<span className="thin">{list?.name ?? '收集箱'}</span></>
-  const when = scheduleLabel(task, today)
+  // 时刻按任务自己的时区算，与当前时区不同时标明
+  const foreign = (task.start_time || task.remind_time) && task.timezone !== timezone ? `（${zoneName(task.timezone)}时间）` : ''
+  const when = scheduleLabel(task, today) + foreign
   return (
     <section className="detail" aria-label="任务详情">
       {mobile && (

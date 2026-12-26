@@ -14,6 +14,7 @@ export function openSecurity(): void {
 }
 function Security() {
   const info = useApp((s) => s.info)!
+  const timeZone = useApp((s) => s.timezone)
   const [api] = useState(() => createApi(info.server_url!, info.token))
   const [devices, setDevices] = useState<Device[]>([])
   const [mail, setMail] = useState<{ enabled: boolean; verified: boolean }>()
@@ -43,7 +44,7 @@ function Security() {
       <h3>登录设备</h3>
       {devices.map((d) => (
         <div className="account device" key={d.id}>
-          <span>{d.device_name || '未命名设备'}<small>{d.current ? '当前设备' : `${new Date(d.created_at).toLocaleDateString('zh-CN')} 登录`}</small></span>
+          <span>{d.device_name || '未命名设备'}<small>{d.current ? '当前设备' : `${new Date(d.created_at).toLocaleDateString('zh-CN', { timeZone })} 登录`}</small></span>
           {!d.current && <button className="siteLink" aria-label={`退出 ${d.device_name || '未命名设备'}`} onClick={() => void signOut(d)}>退出</button>}
         </div>
       ))}

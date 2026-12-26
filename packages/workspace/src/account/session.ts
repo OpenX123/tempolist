@@ -9,7 +9,7 @@ import { ApiError, createApi } from '@tempolist/sync'
 import { flushSync } from 'react-dom'
 import { create } from 'zustand'
 import { shell } from '../shell'
-import { activate, deactivate, useApp } from '../store'
+import { activate, deactivate, refreshClock, setPrefs, useApp } from '../store'
 import { openMigration } from '../transfer'
 
 export type Site = Capabilities & { server: string }
@@ -22,7 +22,6 @@ export interface SignedIn {
 }
 
 export const useGate = create<{ phase: 'idle' | 'loading' | 'ready' | 'failed'; why?: string }>(() => ({ phase: 'idle' }))
-export const deviceTimezone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone
 export const reason = (e: unknown): string =>
   e instanceof RuleError ? e.message : !(e instanceof ApiError) ? '没有完成，请检查本机可用空间后重试' : e.status ? e.message : '连接不上服务器，请检查地址和网络'
 
@@ -52,14 +51,14 @@ export async function boot(): Promise<void> {
   useGate.setState({ phase: 'loading' })
   try {
     const [all, key] = [await usable(), await getActiveKey()]
-    await switchTo(all.find((w) => w.key === key) ?? all[0] ?? await createLocalWorkspace(deviceTimezone()))
+    await switchTo(all.find((w) => w.key === key) ?? all[0] ?? await createLocalWorkspace())
   } catch (e) {
     console.error(e)
     useGate.setState({ phase: 'failed', why: e instanceof Error ? e.message : String(e) })
   }
 }
 export async function openLocal(): Promise<void> {
-  await switchTo((await usable()).find((w) => w.kind === 'local') ?? await createLocalWorkspace(deviceTimezone()))
+  await switchTo((await usable()).find((w) => w.kind === 'local') ?? await createLocalWorkspace())
 }
 
 // —— 站点与登录 ——
@@ -117,6 +116,41 @@ export async function logout(info: WorkspaceInfo): Promise<boolean> {
   const confirmed = await createApi(info.server_url!, info.token).request('POST', '/api/v2/auth/logout').then(() => true, () => false)
   await saveWorkspace({ ...info, token: null, auth: 'expired' })
   return confirmed
+}
+
+// —— 时区 ——
+
+async function keepTimezone(info: WorkspaceInfo, timezone: string): Promise<void> {
+  info.timezone = timezone
+  const saved = (await listWorkspaces()).find((w) => w.key === info.key)
+  if (saved?.token) await saveWorkspace({ ...saved, timezone })
+}
+/** 手动选择时区。选定的时区存到账号，各设备和 AI 一致。'system' 只对本机生效。失败时抛出，原设置不变。 */
+export async function setTimezone(choice: string): Promise<void> {
+  const { repo, info } = useApp.getState()
+  if (!repo || !info) return
+  const shared = info.kind === 'account' && choice !== 'system'
+  if (shared) {
+    await createApi(info.server_url!, info.token).request('PATCH', '/api/v2/auth/me', { timezone: choice })
+    await keepTimezone(info, choice)
+  }
+  if (useApp.getState().repo !== repo) return
+  setPrefs({ timezone: shared ? null : choice })
+  refreshClock()
+}
+/** 取回其他设备改过的账号时区。离线或会话失效时保持原样。 */
+export async function refreshTimezone(): Promise<void> {
+  const { info } = useApp.getState()
+  if (info?.kind !== 'account' || info.auth !== 'ok' || !info.token) return
+  const before = info.timezone
+  try {
+    const { workspace } = await createApi(info.server_url!, info.token).request<SignedIn>('GET', '/api/v2/auth/me')
+    if (info.timezone !== before || workspace.timezone === before) return // 请求期间本机刚改过，以本机为准
+    await keepTimezone(info, workspace.timezone)
+    refreshClock()
+  } catch (e) {
+    if (!(e instanceof ApiError)) console.error(e)
+  }
 }
 
 /** 当前网址所属站点上可用的账号，优先用正在使用的那个。没有则返回 null。 */

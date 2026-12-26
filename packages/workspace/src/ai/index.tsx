@@ -25,7 +25,7 @@ const REASONS: Record<string, string> = {
 }
 
 const useTime = () => {
-  const timeZone = useApp((s) => s.info?.timezone)
+  const timeZone = useApp((s) => s.timezone)
   return (iso: string) => new Date(iso).toLocaleString('zh-CN', { timeZone, dateStyle: 'medium', timeStyle: 'short' })
 }
 async function copy(text: string): Promise<void> {

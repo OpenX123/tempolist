@@ -355,7 +355,7 @@ function Restore({ file }: { file: File }) {
   return <Confirm source={fileSource(got.manifest, got.items)} items={got.items} target={accountTarget(info)} onBack={() => closePanel()} />
 }
 function RestoreLocal({ manifest, items }: { manifest: Manifest; items: Items }) {
-  const { state, repo } = useApp()
+  const { state, repo, timezone } = useApp()
   const [seen, setSeen] = useState<Record<string, string>>()
   const [choices, setChoices] = useState<Record<string, Take>>({})
   useEffect(() => void repo!.getMeta<Record<string, string>>('import_seen').then((v) => setSeen(v ?? {})), [])
@@ -374,7 +374,7 @@ function RestoreLocal({ manifest, items }: { manifest: Manifest; items: Items })
   const waiting = preview.conflicts.some((c) => !choices[keyOf(c)])
   return (
     <Sheet title="从文件恢复">
-      <p>备份导出于 {new Date(manifest.exported_at).toLocaleString('zh-CN')}，将并入当前本地工作区。现有任务 {preview.target_tasks.total} 条，全部保留</p>
+      <p>备份导出于 {new Date(manifest.exported_at).toLocaleString('zh-CN', { timeZone: timezone })}，将并入当前本地工作区。现有任务 {preview.target_tasks.total} 条，全部保留</p>
       <Counts label="备份内容" tasks={preview.tasks} counts={preview.counts} />
       <p>其中新增任务 {preview.actions.task.create} 条，已有相同内容 {preview.actions.task.same} 条</p>
       <Renames renames={preview.renames} />
