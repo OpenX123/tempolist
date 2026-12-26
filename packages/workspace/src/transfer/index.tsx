@@ -5,8 +5,10 @@ import type { WorkspaceInfo } from '@tempolist/storage'
 import { createApi } from '@tempolist/sync'
 import { isValidElement, useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
+import { openAccounts } from '../account'
 import { toPage } from '../account/route'
 import { probe, toOrigin } from '../account/session'
+import { shell } from '../shell'
 import { closeAllPanels, closePanel, notify, openPanel, run, useApp } from '../store'
 import { Choice, Icon, IconButton } from '../ui'
 import {
@@ -22,6 +24,8 @@ import './transfer.css'
 
 const NOUN: Record<EntityType, string> = { list: '清单', tag: '标签', filter: '过滤器', task: '任务', checklist: '检查项', comment: '评论', history: '任务历史' }
 const why = (e: unknown): string => (e instanceof Error ? e.message : '出错了，请重试')
+// 安卓不认识这个扩展名，限定后选择器里一个文件也选不了。内容在读取后检查。
+const ACCEPT = /Android/.test(navigator.userAgent) ? undefined : '.tempolist'
 const host = (server: string) => new URL(server).host
 
 // —— 设置中的数据区 ——
@@ -29,11 +33,21 @@ const host = (server: string) => new URL(server).host
 async function download(info: WorkspaceInfo, items: Items): Promise<void> {
   if (!items.size) return notify('这里还没有可导出的内容')
   const bytes = await pack(items, { workspace_id: info.workspace_id, timezone: info.timezone })
-  const link = document.createElement('a')
-  link.href = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }))
-  link.download = `时序清单-${useApp.getState().today}.tempolist`
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(link.href), 60_000)
+  const name = `时序清单-${useApp.getState().today}.tempolist`
+  if (shell) {
+    try {
+      if (!await shell.saveFile(name, bytes)) return
+    } catch (e) {
+      console.error(e)
+      return notify('备份没有保存，请检查可用空间或换一个位置')
+    }
+  } else {
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }))
+    link.download = name
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 60_000)
+  }
   try {
     validate(items)
     notify('备份已导出，本机内容没有变化')
@@ -53,13 +67,13 @@ export function DataSettings() {
   return (
     <section className="dataSettings" aria-label="数据">
       {info.kind === 'local' && (
-        <p className="dataRisk">这个工作区只保存在这台设备的浏览器里。清除网站数据、重装系统或更换设备后无法找回，请定期导出备份，或迁入账号</p>
+        <p className="dataRisk">这个工作区只保存在这台设备{shell ? '上。卸载应用' : '的浏览器里。清除网站数据'}、重装系统或更换设备后无法找回，请定期导出备份，或迁入账号</p>
       )}
       <Choice icon={<Icon name="arrowdown" />} onClick={() => void download(info, collect(useApp.getState().state))}>
         导出备份<small>文件含全部任务内容且未加密，请放在安全的地方</small>
       </Choice>
       <Choice icon={<Icon name="folderinput" />} onClick={() => picker.current!.click()}>从文件恢复<small>先检查文件，确认后才写入当前工作区</small></Choice>
-      <input ref={picker} type="file" accept=".tempolist" hidden aria-label="选择备份文件" onChange={(e) => {
+      <input ref={picker} type="file" accept={ACCEPT} hidden aria-label="选择备份文件" onChange={(e) => {
         const file = e.target.files?.[0]
         e.target.value = ''
         if (file) openPanel(<Restore file={file} />)
@@ -209,8 +223,10 @@ function Prepare() {
       {accounts.map((w) => (
         <Choice key={w.key} icon={<Icon name="cloud" />} onClick={() => setTarget(accountTarget(w))}>{w.site_name}<small> {w.user!.email} · {host(w.server_url!)}</small></Choice>
       ))}
-      <Choice icon={<Icon name="key" />} onClick={() => { closeAllPanels(); toPage('login') }}>登录或注册<small> {location.host}</small></Choice>
-      <CrossSite source={source} />
+      {shell ? <Choice icon={<Icon name="key" />} onClick={() => { closeAllPanels(); openAccounts(true) }}>登录或注册<small> 登录后回到这里继续</small></Choice> : <>
+        <Choice icon={<Icon name="key" />} onClick={() => { closeAllPanels(); toPage('login') }}>登录或注册<small> {location.host}</small></Choice>
+        <CrossSite source={source} />
+      </>}
     </Sheet>
   )
 }

@@ -2,6 +2,7 @@ import { Suspense, lazy } from 'react'
 import { openAccounts } from '../account'
 import { openSecurity } from '../account/Security'
 import { AiSync } from '../ai/Access'
+import { openReminders } from '../reminders'
 import { closePanel, openPanel, setPrefs, useApp } from '../store'
 import type { Prefs } from '../store'
 import { Choice, Icon, IconButton } from '../ui'
@@ -31,6 +32,7 @@ function Settings() {
       <Choice icon={<Icon name="key" />} onClick={() => openAccounts()}>账号与工作区</Choice>
       {who && info?.auth === 'ok' && <Choice icon={<Icon name="monitor" />} onClick={openSecurity}>密码与登录设备</Choice>}
       <Choice icon={<Icon name="cloud" />} onClick={() => openSettings('ai')}>AI 与同步</Choice>
+      <Choice icon={<Icon name="bell" />} onClick={() => openReminders()}>通知中心</Choice>
       <Choice icon={<Icon name="folderinput" />} onClick={() => openSettings('data')}>数据</Choice>
       {who?.role === 'admin' && (
         <a className="choice" href={`${info!.server_url}/admin`} target="_blank" rel="noreferrer"><Icon name="slidershorizontal" /><span>管理后台</span></a>

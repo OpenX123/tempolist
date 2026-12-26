@@ -114,6 +114,11 @@ export default function Calendar() {
     add: openQuickAdd,
   }), [prefs, mode, date, place.picked, today, timezone, mobile, lists, on, doneOn, dragging, selected])
 
+  const goBack = () => setPlace((p) => {
+    const [m, d] = p.back.at(-1)!
+    return { ...p, mode: m, date: d, back: p.back.slice(0, -1) }
+  })
+  useLayer(mobile && place.back.length > 0, goBack)
   useLayer(arrange, () => setArrange(false))
   useLayer(!!menu, () => setMenu(''))
   const keys = useRef(show)
@@ -199,10 +204,7 @@ export default function Calendar() {
       <div className="cal-body">
         <div className="cal-top">
           {!mobile ? <IconBtn icon="panelleft" label="日历侧栏" size={20} aria-pressed={sidebar} onClick={() => setSidebar(!sidebar)} />
-            : place.back.length ? <IconBtn icon="chevronleft" label="返回上一视图" className="cal-round" onClick={() => setPlace((p) => {
-                const [m, d] = p.back.at(-1)!
-                return { ...p, mode: m, date: d, back: p.back.slice(0, -1) }
-              })} />
+            : place.back.length ? <IconBtn icon="chevronleft" label="返回上一视图" className="cal-round" onClick={goBack} />
             : <IconBtn icon={ICONS[mode]} label="切换视图" className="cal-round" onClick={() => setMenu('view')} />}
           <Btn label="选择日期" className="cal-headtitle" onClick={() => { setMonth(''); setMenu('mini') }}>{title}</Btn>
           {mobile ? <div className="cal-m-action">{date !== today && <Btn label="今天" onClick={goToday}>今</Btn>}{style}{more}</div> : (

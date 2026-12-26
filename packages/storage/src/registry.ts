@@ -1,13 +1,12 @@
 // 注册库：本机记住的工作区、当前活动项和设备标识。任务内容在各工作区自己的库里。
-import { newId, nowIso } from '@tempolist/domain'
+import { newId } from '@tempolist/domain'
 import Dexie from 'dexie'
 import type { Table } from 'dexie'
 import type { WorkspaceInfo } from './index'
+import { localInfo } from './info'
 
 const db = new Dexie('tempolist') as Dexie & { workspaces: Table<WorkspaceInfo, string>; meta: Table<{ key: string; value: string | null }, string> }
 db.version(1).stores({ workspaces: 'key', meta: 'key' })
-
-export const accountKey = (instanceId: string, userId: string, workspaceId: string): string => `${instanceId}/${userId}/${workspaceId}`
 
 export async function listWorkspaces(): Promise<WorkspaceInfo[]> {
   return (await db.workspaces.toArray()).sort((a, b) => a.created_at.localeCompare(b.created_at))
@@ -31,11 +30,7 @@ export function deviceId(): Promise<string> {
   })
 }
 export async function createLocalWorkspace(timezone = Intl.DateTimeFormat().resolvedOptions().timeZone): Promise<WorkspaceInfo> {
-  const id = newId()
-  const info: WorkspaceInfo = {
-    key: id, kind: 'local', workspace_id: id, timezone, created_at: nowIso(), server_url: null, instance_id: null, site_name: null,
-    user: null, token: null, auth: 'ok', migrated_to: null,
-  }
+  const info = localInfo(timezone)
   await saveWorkspace(info)
   return info
 }

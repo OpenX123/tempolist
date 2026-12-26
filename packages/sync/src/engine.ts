@@ -3,8 +3,8 @@ import type { Mutation, OpResult } from '@tempolist/domain'
 import { setAuth } from '@tempolist/storage'
 import type { OutboxItem, SyncRepo } from '@tempolist/storage'
 import { ApiError, createApi } from './api'
-import { localStatus } from './index'
-import type { SyncStatus } from './index'
+import { localStatus } from './status'
+import type { SyncStatus } from './status'
 
 const PROTOCOL = 1
 const BATCH = 100

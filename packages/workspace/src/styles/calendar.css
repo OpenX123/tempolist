@@ -212,7 +212,7 @@
 .cal-phone .cal-views .cal-btn:nth-last-of-type(2){border-top:none;margin-top:0}
 .cal-phone .cal-views .cal-btn{padding:9px 12px;gap:9px}
 .cal-phone .cal-views .cal-btn:last-child{margin-bottom:1px}
-.cal-phone .cal-top{padding:env(safe-area-inset-top,0px) 16px 0;height:calc(64px + env(safe-area-inset-top,0px))}
+.cal-phone .cal-top{padding:var(--safe-top) 16px 0;height:calc(64px + var(--safe-top))}
 .cal-phone .cal-redtime{background:none;width:42px;left:0;padding-left:0}
 .cal-phone .cal-dayweek,.cal-phone .cal-allday,.cal-phone .cal-hours{grid-template-columns:48px repeat(var(--caln),minmax(0,1fr))}
 .cal-phone .cal-redtime+span{opacity:.35}
@@ -229,7 +229,7 @@
 .cal-phone .cal-month .cal-extra{font-size:10px;padding:0 1px}
 .cal-phone .cal-month-items .cal-line:has(.cal-extra){padding-right:13px}
 .cal-phone .cal-year{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(4,minmax(120px,1fr));gap:8px 12px;padding:0 14px 16px}
-.cal-phone.cal-yearmode .cal-top{height:calc(115px + env(safe-area-inset-top,0px));padding-bottom:51px}
+.cal-phone.cal-yearmode .cal-top{height:calc(115px + var(--safe-top));padding-bottom:51px}
 .cal-phone.cal-yearmode .cal-headtitle{left:11px;bottom:6px;transform:none;font-size:27px;font-weight:650}
 .cal-phone .cal-year .cal-mini-title{margin:0;font-weight:600;font-size:16px}
 .cal-phone .cal-year .cal-mini-title button{padding-left:0}

@@ -1,6 +1,8 @@
 import { addDays, localNow, planReminders, toInstant } from '@tempolist/domain'
 import type { Reminder } from '@tempolist/domain'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { shell } from '../shell'
+import type { NotifyStatus } from '../shell'
 import { closeAllPanels, closePanel, notify, openPanel, select, setPrefs, useApp } from '../store'
 import { Choice, Icon, IconButton } from '../ui'
 
@@ -36,8 +38,26 @@ function system(r: Reminder): boolean {
   } catch { return false } // Android Chrome 不允许页面直接构造通知
 }
 
-/** 随工作区启动，按任务计划安排本机提醒。返回停止函数。 */
+let asked = false
+/** 有了要提醒的任务才请求系统权限，用户此时知道为什么要问。没有允许就不再追问，可在通知中心开启。 */
+async function askOnce() {
+  if (asked || !planReminders(useApp.getState().state).length) return
+  asked = true
+  if ((await shell!.notifyStatus()).permission === 'default') await shell!.requestNotify()
+}
+/** 随工作区启动，按任务计划安排本机提醒。返回停止函数。安装版由原生层排程，这里只请求权限和响应点击。 */
 export function startReminders(): () => void {
+  if (shell) {
+    void askOnce()
+    const stops = [
+      useApp.subscribe((s, before) => { if (s.state.task !== before.state.task) void askOnce() }),
+      shell.onOpenTask(({ workspace, task_id }) => {
+        const { info, state } = useApp.getState()
+        if (info?.key === workspace && state.task[task_id]) open(task_id)
+      }),
+    ]
+    return () => stops.forEach((stop) => stop())
+  }
   let plan: Reminder[] = []
   let missed: string[] = []
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -71,12 +91,54 @@ const PERMISSION = {
   denied: '浏览器已拒绝通知，到点时只在页面内提示。可在浏览器的网站设置中改为允许。',
   unsupported: '当前浏览器或连接方式不支持通知，到点时只在页面内提示。通过 HTTPS 访问后可用。',
 }
+/** 网页中的通知权限和限制。 */
+function Browser() {
+  const [status, setStatus] = useState(permission)
+  return (
+    <>
+      <h3>浏览器通知</h3>
+      <p>{PERMISSION[status]}</p>
+      {status === 'default' && (
+        <Choice icon={<Icon name="bell" size={17} />} onClick={() => void Notification.requestPermission().then(setStatus)}>开启浏览器通知</Choice>
+      )}
+      <p>网页关闭后不能保证提醒送达。页面在后台或电脑休眠时，提醒可能延迟，超过五分钟的不再补发。</p>
+    </>
+  )
+}
+const SYSTEM = { granted: '系统通知已开启。', default: '系统通知未开启，到点时收不到提醒。', denied: '系统已拒绝通知，到点时收不到提醒。提醒规则仍会保留。' }
+/** 安装版的通知权限和限制。从系统设置回来时重新读取。 */
+function System() {
+  const [status, setStatus] = useState<NotifyStatus>()
+  useEffect(() => {
+    const read = () => { if (!document.hidden) void shell!.notifyStatus().then(setStatus) }
+    read()
+    document.addEventListener('visibilitychange', read)
+    window.addEventListener('focus', read)
+    return () => {
+      document.removeEventListener('visibilitychange', read)
+      window.removeEventListener('focus', read)
+    }
+  }, [])
+  if (!status) return null
+  return (
+    <>
+      <h3>系统通知</h3>
+      <p>{SYSTEM[status.permission]}</p>
+      {status.permission === 'default' && <Choice icon={<Icon name="bell" size={17} />} onClick={() => void shell!.requestNotify().then(setStatus)}>开启系统通知</Choice>}
+      {status.permission === 'denied' && <Choice icon={<Icon name="settings" size={17} />} onClick={() => void shell!.openSystemSettings('notify')}>打开系统通知设置</Choice>}
+      {!status.exact && <>
+        <p>没有精确提醒权限，提醒可能延后。</p>
+        <Choice icon={<Icon name="alarmclock" size={17} />} onClick={() => void shell!.openSystemSettings('exact')}>允许精确提醒</Choice>
+      </>}
+      <p>{shell!.limits}</p>
+    </>
+  )
+}
 function Reminders() {
   const state = useApp((s) => s.state)
   const today = useApp((s) => s.today)
   const timezone = useApp((s) => s.info?.timezone ?? 'Asia/Shanghai')
   const full = useApp((s) => s.prefs.notifyInactiveContent)
-  const [status, setStatus] = useState(permission)
   const list = useMemo(() => {
     const end = toInstant(addDays(today, 1), '00:00', timezone).toISOString()
     return planReminders(state, toInstant(today, '00:00', timezone)).filter((r) => r.at < end)
@@ -92,12 +154,7 @@ function Reminders() {
         </Choice>
       ))}
       {!list.length && <p>今天没有待提醒的任务</p>}
-      <h3>浏览器通知</h3>
-      <p>{PERMISSION[status]}</p>
-      {status === 'default' && (
-        <Choice icon={<Icon name="bell" size={17} />} onClick={() => void Notification.requestPermission().then(setStatus)}>开启浏览器通知</Choice>
-      )}
-      <p>网页关闭后不能保证提醒送达。页面在后台或电脑休眠时，提醒可能延迟，超过五分钟的不再补发。</p>
+      {shell ? <System /> : <Browser />}
       <h3>其他账号</h3>
       <Choice icon={<Icon name="view" size={17} />} on={full} onClick={() => setPrefs({ notifyInactiveContent: !full })}>切换离开的账号，提醒中显示任务内容</Choice>
     </div>

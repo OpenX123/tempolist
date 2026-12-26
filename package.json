@@ -6,6 +6,7 @@
     "dev": "pnpm --filter @tempolist/web dev",
     "build": "pnpm --filter @tempolist/web build && pnpm --filter @tempolist/admin build",
     "test": "vitest run",
+    "test:native": "cargo test --manifest-path apps/client/src-tauri/core/Cargo.toml && vitest run --config apps/client/vitest.config.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "devDependencies": {

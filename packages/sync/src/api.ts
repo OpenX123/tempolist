@@ -12,6 +12,17 @@ export interface SnapshotPage { version: number; items: Pick<Change, 'entity' | 
 export interface ChangesPage { batches: { seq: number; changes: Change[] }[]; cursor: number; has_more: boolean }
 export type Api = ReturnType<typeof createApi>
 
+type Request = <T>(method: string, path: string, body?: unknown, signal?: AbortSignal) => Promise<T>
+export const endpoints = (request: Request) => ({
+  request,
+  capabilities: (signal?: AbortSignal) => request<Capabilities>('GET', '/api/v2/capabilities', undefined, signal),
+  snapshot: (at?: { version: number; page: string }, signal?: AbortSignal) =>
+    request<SnapshotPage>('GET', `/api/v2/snapshot${at ? `?version=${at.version}&page=${encodeURIComponent(at.page)}` : ''}`, undefined, signal),
+  changes: (after: number, signal?: AbortSignal) => request<ChangesPage>('GET', `/api/v2/changes?after=${after}`, undefined, signal),
+  operations: (operations: Operation[], signal?: AbortSignal) => request<{ results: OpResult[] }>('POST', '/api/v2/operations', { operations }, signal),
+  ack: (cursor: number, signal?: AbortSignal) => request<void>('POST', '/api/v2/devices/ack', { cursor }, signal),
+})
+
 /** serverUrl 为空串表示同源。所有失败都抛 ApiError，连不上时 code 为 network。 */
 export function createApi(serverUrl: string, token?: string | null) {
   const root = serverUrl.replace(/\/+$/, '')
@@ -70,14 +81,5 @@ export function createApi(serverUrl: string, token?: string | null) {
     }
   }
 
-  return {
-    request,
-    events,
-    capabilities: (signal?: AbortSignal) => request<Capabilities>('GET', '/api/v2/capabilities', undefined, signal),
-    snapshot: (at?: { version: number; page: string }, signal?: AbortSignal) =>
-      request<SnapshotPage>('GET', `/api/v2/snapshot${at ? `?version=${at.version}&page=${encodeURIComponent(at.page)}` : ''}`, undefined, signal),
-    changes: (after: number, signal?: AbortSignal) => request<ChangesPage>('GET', `/api/v2/changes?after=${after}`, undefined, signal),
-    operations: (operations: Operation[], signal?: AbortSignal) => request<{ results: OpResult[] }>('POST', '/api/v2/operations', { operations }, signal),
-    ack: (cursor: number, signal?: AbortSignal) => request<void>('POST', '/api/v2/devices/ack', { cursor }, signal),
-  }
+  return { events, ...endpoints(request) }
 }

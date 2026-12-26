@@ -184,12 +184,14 @@ class WorkspaceRepo implements SyncRepo {
           for (const h of held) {
             const local = rowsOf(view, h.conflict.entity, h.conflict.id)
             const prior = known.find((p) => joins(p, h.conflict))
-            await this.db.conflicts.put(prior
+            const next: StoredConflict = prior
               ? {
                 ...prior, mutations: [...prior.mutations, ...h.mutations], local: [...prior.local, ...local],
                 conflict: { ...prior.conflict, fields: [...new Set([...prior.conflict.fields, ...h.conflict.fields])] },
               }
-              : { ...h, id: newId(), created_at: nowIso(), local })
+              : { ...h, id: newId(), created_at: nowIso(), local }
+            known.splice(prior ? known.indexOf(prior) : known.length, 1, next) // 本次的下一处可能并入同一条
+            await this.db.conflicts.put(next)
           }
           if (rest.length) await this.db.outbox.put({ ...item, operation_id: newId(), mutations: rest })
           else await this.db.outbox.delete(item.n!)

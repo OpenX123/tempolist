@@ -12,3 +12,4 @@ test-results/
 playwright-report/
 target/
 .DS_Store
+apps/client/src-tauri/gen/schemas/

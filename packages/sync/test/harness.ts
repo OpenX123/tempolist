@@ -1,6 +1,6 @@
 /// <reference types="node" />
 // 真实服务端加若干台「设备」。每台设备有独立的 IndexedDB、会话和可单独切断的网络。
-import '../../storage/test/idb'
+import { relay } from '../../storage/test/idb'
 import { mergeChanges, newId } from '@tempolist/domain'
 import type { Mutation, State, Task } from '@tempolist/domain'
 import { accountKey, openRepo } from '@tempolist/storage'
@@ -9,8 +9,8 @@ import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import { vi } from 'vitest'
-import { localStatus, startEngine } from '../src'
-import type { Engine, SyncStatus } from '../src'
+import { localStatus, startEngine } from '@tempolist/sync'
+import type { Engine, SyncStatus } from '@tempolist/sync'
 
 export interface Login { token: string; user_id: string; workspace_id: string; instance_id: string }
 export interface Server { url: string; call<T = Record<string, never>>(cmd: string, args?: object): Promise<T>; stop(): void }
@@ -75,7 +75,8 @@ export class Device {
   }
   async run(command: (s: State) => Mutation[]): Promise<Mutation[]> {
     const m = command(this.view)
-    this.view = mergeChanges(this.view, await this.repo.commit(m))
+    const changes = await this.repo.commit(m)
+    this.view = mergeChanges(this.view, changes) // 等待期间可能收到过他端的变化，不能用提交前的值
     return m
   }
   connect(): this {
@@ -119,7 +120,7 @@ export async function device(server: Server, email: string, name: string): Promi
   const info: WorkspaceInfo = {
     // 同一进程里模拟多台设备，键加后缀即得到各自独立的库
     key: `${accountKey(login.instance_id, login.user_id, login.workspace_id)}#${name}`, kind: 'account', workspace_id: login.workspace_id,
-    timezone: 'Asia/Shanghai', created_at: '2026-12-25T00:00:00.000Z', server_url: server.url, instance_id: login.instance_id, site_name: '测试站',
+    timezone: 'Asia/Shanghai', created_at: '2026-12-25T00:00:00.000Z', server_url: await relay(server.url), instance_id: login.instance_id, site_name: '测试站',
     user: { id: login.user_id, email, name: email, role: 'standard' }, token: login.token, auth: 'ok', migrated_to: null,
   }
   const d = await new Device(server, info, login).open()

@@ -7,8 +7,8 @@ import {
 import type { OpResult } from '@tempolist/domain'
 import { listWorkspaces, saveWorkspace } from '@tempolist/storage'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { failWrites } from '../../storage/test/idb'
-import { ApiError, createApi, startEngine } from '../src'
+import { failWrites, native } from '../../storage/test/idb'
+import { ApiError, createApi, startEngine } from '@tempolist/sync'
 
 const TZ = 'Asia/Shanghai'
 let server: Server
@@ -370,8 +370,8 @@ describe('身份与工作区', () => {
     b.net.after = async (path, res) => { if (path.startsWith('/api/v2/changes')) { held = true; await gate } return res }
     await a.run((s) => updateTask(s, id, { title: '新值' }))
     await until(() => held)
-    const at = await b.repo.getMeta('cursor')
     b.engine!.stop()
+    const at = await b.repo.getMeta('cursor')
     b.statuses.length = 0
     release()
     await new Promise((r) => setTimeout(r, 100))
@@ -430,7 +430,17 @@ describe('身份与工作区', () => {
     expect(a.net.log.some((l) => l.startsWith('POST'))).toBe(false)
     expect(await a.repo.counts()).toMatchObject({ pending: 1 })
   })
-  it('同一工作区同时只有一个活跃引擎，前一个停止后由下一个接手', async () => {
+  it('同一地址换了实例时要求重新登录，原账号的队列不发出', async () => {
+    const [a] = await pair()
+    await add(a, { title: '待发' })
+    a.net.after = async (path, res) => path.endsWith('/capabilities') ? Response.json({ ...(await res.json()), instance_id: newId() }) : res
+    a.connect()
+    await until(() => a.status.phase === 'expired')
+    expect(a.net.log.some((l) => l.startsWith('POST'))).toBe(false)
+    expect(await a.repo.counts()).toMatchObject({ pending: 1 })
+  })
+  // 安装版只有一个进程、一个引擎，没有标签页之间的接手。对应的保证见 apps/client/test/core.test.ts
+  it.skipIf(native)('同一工作区同时只有一个活跃引擎，前一个停止后由下一个接手', async () => {
     const [a] = await pair()
     a.connect()
     await a.settled()

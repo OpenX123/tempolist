@@ -10,6 +10,7 @@ import { memoryRepo } from '../src/dev'
 import type { MemoryRepo } from '../src/dev'
 import { openQuickAdd } from '../src/quick/QuickAdd'
 import { activate, useApp } from '../src/store'
+import { closeTopLayer } from '../src/ui'
 
 const media = vi.hoisted(() => {
   const m = { matches: false, addEventListener() {}, removeEventListener() {} }
@@ -142,6 +143,11 @@ describe('视图与显示范围', () => {
     click('今天'); expect(heads()).toEqual(['21', '22', '23'])
     click('2026-12-22'); expect(heads()).toEqual(['22'])
     click('返回上一视图'); expect(heads()).toEqual(['21', '22', '23'])
+    click('2026-12-22'); expect(heads()).toEqual(['22'])
+    click('更多选项')
+    act(() => { closeTopLayer() }); expect(document.querySelector('.cal-pop')).toBeNull() // 系统返回先关菜单，再回上一视图
+    act(() => { closeTopLayer() }); expect(heads()).toEqual(['21', '22', '23'])
+    expect(closeTopLayer()).toBe(false)
     view('周'); expect(document.querySelectorAll('.cal-col')).toHaveLength(7)
     click('切换周视图样式'); expect(document.querySelectorAll('.cal-gridday')).toHaveLength(7)
     view('列表'); expect(document.querySelectorAll('.cal-lrow')).toHaveLength(1)

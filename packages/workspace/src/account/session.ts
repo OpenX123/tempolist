@@ -1,5 +1,5 @@
 // 工作区的启动、切换与登录结果落盘。
-import { nowIso } from '@tempolist/domain'
+import { RuleError, nowIso } from '@tempolist/domain'
 import type { Capabilities } from '@tempolist/domain'
 import {
   accountKey, createLocalWorkspace, deviceId, getActiveKey, listWorkspaces, openRepo, saveWorkspace, setActiveKey, setAuth,
@@ -8,6 +8,7 @@ import type { WorkspaceInfo } from '@tempolist/storage'
 import { ApiError, createApi } from '@tempolist/sync'
 import { flushSync } from 'react-dom'
 import { create } from 'zustand'
+import { shell } from '../shell'
 import { activate, deactivate, useApp } from '../store'
 import { openMigration } from '../transfer'
 
@@ -20,10 +21,10 @@ export interface SignedIn {
   site_name: string
 }
 
-export const useGate = create<{ phase: 'idle' | 'loading' | 'ready' | 'failed' }>(() => ({ phase: 'idle' }))
+export const useGate = create<{ phase: 'idle' | 'loading' | 'ready' | 'failed'; why?: string }>(() => ({ phase: 'idle' }))
 export const deviceTimezone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone
 export const reason = (e: unknown): string =>
-  !(e instanceof ApiError) ? '没有完成，请检查本机可用空间后重试' : e.status ? e.message : '连接不上服务器，请检查地址和网络'
+  e instanceof RuleError ? e.message : !(e instanceof ApiError) ? '没有完成，请检查本机可用空间后重试' : e.status ? e.message : '连接不上服务器，请检查地址和网络'
 
 // —— 切换 ——
 
@@ -40,7 +41,7 @@ export function switchTo(info: WorkspaceInfo, remember = true): Promise<void> {
       useGate.setState({ phase: 'ready' })
     } catch (e) {
       console.error(e)
-      useGate.setState({ phase: 'failed' })
+      useGate.setState({ phase: 'failed', why: e instanceof Error ? e.message : String(e) })
     }
   }))
 }
@@ -54,7 +55,7 @@ export async function boot(): Promise<void> {
     await switchTo(all.find((w) => w.key === key) ?? all[0] ?? await createLocalWorkspace(deviceTimezone()))
   } catch (e) {
     console.error(e)
-    useGate.setState({ phase: 'failed' })
+    useGate.setState({ phase: 'failed', why: e instanceof Error ? e.message : String(e) })
   }
 }
 export async function openLocal(): Promise<void> {
@@ -79,6 +80,7 @@ export async function probe(server: string): Promise<Site> {
 }
 
 function deviceName(): string {
+  if (shell) return shell.name
   const ua = navigator.userAgent
   const first = (...names: [RegExp, string][]) => names.find(([re]) => re.test(ua))?.[1]
   return [

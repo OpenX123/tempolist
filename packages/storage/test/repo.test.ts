@@ -6,8 +6,8 @@ import type { Change, Mutation, OpResult, ServerConflict, State, Task } from '@t
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   accountKey, createLocalWorkspace, deviceId, getActiveKey, listWorkspaces, openRepo, saveWorkspace, setActiveKey, setAuth,
-} from '../src'
-import type { SyncRepo, WorkspaceInfo } from '../src'
+} from '@tempolist/storage'
+import type { SyncRepo, WorkspaceInfo } from '@tempolist/storage'
 
 const TZ = 'Asia/Shanghai'
 const account = (key = newId()): WorkspaceInfo => ({
@@ -212,6 +212,19 @@ describe('冲突', () => {
     expect(await repo.conflicts()).toHaveLength(1)
     await repo.resolve((await repo.conflicts())[0].id, 'local')
     expect((await task(repo, id))?.title).toBe('B2')
+  })
+  it('一次操作的多处冲突并入同一条时都保留', async () => {
+    const repo = await open(account())
+    await repo.replaceSnapshot([], 1)
+    const made = await run(repo, (s) => [...createTask(s, { title: '甲' }, TZ), ...createTask(s, { title: '乙' }, TZ)])
+    const ids = made.filter((c) => c.entity === 'task').map((c) => c.id)
+    await run(repo, (s) => ids.flatMap((id) => updateTask(s, id, { priority: 3 })))
+    await repo.setAside(result(await op(repo), { status: 'rejected', error: { code: 'invalid', message: '改动无效' } }))
+    await repo.setAside(result(await op(repo), { status: 'conflict', conflicts: ids.map((id) => clash({ id, reason: 'missing' })) }))
+    const list = await repo.conflicts()
+    expect(list).toHaveLength(1)
+    await repo.resolve(list[0].id, 'local')
+    expect(Object.values((await repo.load()).task).map((t) => t.priority)).toEqual([3, 3])
   })
   it('重复任务的状态冲突连同后继、检查项和历史一起留下，批量中的其他任务照常提交', async () => {
     const { repo, id, row } = await synced({ title: '周报', due_date: '2026-12-25', repeat: 'weekdays', checklist: ['数据'] })

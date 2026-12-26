@@ -2,6 +2,7 @@ import { listWorkspaces } from '@tempolist/storage'
 import type { WorkspaceInfo } from '@tempolist/storage'
 import { Suspense, lazy, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
+import { shell } from '../shell'
 import { closeAllPanels, notify, openPanel, useApp } from '../store'
 import { Choice, Icon, IconButton, PanelHost, ToastHost } from '../ui'
 import './account.css'
@@ -17,7 +18,7 @@ const nothing = new URLSearchParams()
 /** 启动入口。恢复上次工作区，没有则创建本地工作区。处理初始化、登录、注册、重置、OAuth 确认等独立路由。就绪后渲染 children。 */
 export function AccountGate({ children }: { children: ReactNode }) {
   const { page, params, consent } = useRoute()
-  const phase = useGate((s) => s.phase)
+  const { phase, why } = useGate()
   const standalone = !!page || !!consent
   useEffect(() => { if (!standalone && phase === 'idle') void boot() }, [standalone, phase])
   if (page) return <><SitePage key={`${page}?${params}`} page={page} params={params} /><Hosts /></>
@@ -27,7 +28,7 @@ export function AccountGate({ children }: { children: ReactNode }) {
       <Shell>
         <div className="siteForm">
           <h2>打不开本机存储</h2>
-          <p className="siteNote">浏览器可能禁用了本地数据，或者空间不足。已保存的内容不受影响，调整后重试</p>
+          <p className="siteNote">{shell ? why : '浏览器可能禁用了本地数据，或者空间不足。已保存的内容不受影响，调整后重试'}</p>
           <button className="siteSubmit" onClick={() => void boot()}>重试</button>
         </div>
       </Shell>
@@ -85,12 +86,12 @@ function AuthNotice() {
 }
 
 /** 账号与工作区切换。 */
-export function openAccounts(): void {
-  openPanel(<Accounts />)
+export function openAccounts(adding = false): void {
+  openPanel(<Accounts start={adding} />)
 }
-function Accounts() {
+function Accounts({ start }: { start: boolean }) {
   const [items, setItems] = useState<WorkspaceInfo[]>()
-  const [adding, setAdding] = useState(false)
+  const [adding, setAdding] = useState(start)
   const active = useApp((s) => s.info?.key)
   useEffect(() => void listWorkspaces().then((all) => setItems(all.filter((w) => !w.migrated_to))), [])
   const pick = (key: string | undefined, go: () => Promise<void>) => { closeAllPanels(); if (!key || key !== active) void go() }
@@ -114,8 +115,9 @@ function Accounts() {
         </div>
       ))}
       <hr />
-      <Choice icon={<Icon name="key" />} onClick={() => visit('login')}>登录或注册<small>{location.host}</small></Choice>
-      {adding ? <AddServer visit={visit} /> : <Choice icon={<Icon name="plus" />} onClick={() => setAdding(true)}>添加服务器</Choice>}
+      {!shell && <Choice icon={<Icon name="key" />} onClick={() => visit('login')}>登录或注册<small>{location.host}</small></Choice>}
+      {adding ? <AddServer visit={visit} />
+        : <Choice icon={<Icon name={shell ? 'key' : 'plus'} />} onClick={() => setAdding(true)}>{shell ? <>登录或注册<small>填写你的服务器地址</small></> : '添加服务器'}</Choice>}
     </div>
   )
 }

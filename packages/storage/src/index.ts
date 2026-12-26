@@ -1,4 +1,4 @@
-// 本机持久化契约。浏览器实现为 IndexedDB（Dexie），原生端以后可提供同一接口的 SQLite 实现。
+// 本机持久化契约。浏览器实现为 IndexedDB（Dexie），安装版实现见 native.ts。
 import type { Change, Mutation, Operation, OpResult, ServerConflict, State } from '@tempolist/domain'
 
 export interface WorkspaceInfo {
@@ -63,5 +63,6 @@ export interface SyncRepo extends Repo {
   onQueue(listener: () => void): () => void
 }
 
+export { accountKey } from './info'
 export * from './registry'
 export { openRepo } from './repo'

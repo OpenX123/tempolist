@@ -30,6 +30,7 @@ pnpm dev                                                # 另开终端，在仓�
 | 命令 | 作用 |
 | --- | --- |
 | `pnpm test`、`pnpm typecheck` | 前端测试与类型检查，部分用例会启动真实服务端 |
+| `pnpm test:native` | 用同一批存储和同步用例检验安装版的 Rust 核心，需要 Rust 工具链 |
 | `cd server && uv run pytest` | 服务端测试，在 SQLite 和 PostgreSQL 各跑一遍。PostgreSQL 地址取 `TEST_PG_URL` |
 | `pnpm build` | 构建用户端和管理后台，由服务端一并提供 |
 

@@ -31,6 +31,7 @@ export function startSync(repo: Repo): () => void {
 const PHASES: Record<SyncStatus['phase'], string> = {
   local: '仅保存在此设备', idle: '已同步', syncing: '正在同步…', offline: '离线，联网后自动同步', expired: '登录已失效，请重新登录',
   disabled: '账号已停用，本机内容仍保留', upgrade: '当前版本过旧，请刷新或升级后继续同步',
+  locked: '读不到系统中保存的登录凭据，同步已暂停，本机内容仍可使用',
 }
 
 /** 桌面模块栏和设置中的同步状态。 */

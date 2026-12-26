@@ -49,7 +49,7 @@ function CheckItem({ item }: { item: ChecklistItem }) {
     <div className={`clrow ${item.is_done ? 'done' : ''}`}>
       <button type="button" className={`tick ${item.is_done ? 'ticked' : ''}`} aria-label={`${item.is_done ? '取消勾选' : '勾选'} ${item.title}`}
         onClick={() => void run((s) => updateChecklistItem(s, item.id, { is_done: !item.is_done }))}>{item.is_done && <Icon name="check" size={13} />}</button>
-      <input aria-label={`检查事项 ${item.title}`} {...input} onKeyDown={(e) => { if (e.key === 'Enter' && !isComposing(e)) e.currentTarget.blur() }} />
+      <input aria-label={`检查事项 ${item.title}`} enterKeyHint="done" {...input} onKeyDown={(e) => { if (e.key === 'Enter' && !isComposing(e)) e.currentTarget.blur() }} />
       <IconButton icon="x" label={`移除 ${item.title}`} size={15} onClick={() => void run((s) => removeChecklistItem(s, item.id), '已移除检查事项')} />
     </div>
   )
@@ -60,7 +60,7 @@ function NewCheck({ taskId, ref }: { taskId: string; ref: Ref<HTMLInputElement> 
   return (
     <div className="newcl">
       <Icon name="plus" size={17} />
-      <input ref={ref} placeholder="添加检查事项" aria-label="新检查事项" {...input} onKeyDown={(e) => { if (e.key === 'Enter' && !isComposing(e)) flush() }} />
+      <input ref={ref} placeholder="添加检查事项" aria-label="新检查事项" enterKeyHint="done" {...input} onKeyDown={(e) => { if (e.key === 'Enter' && !isComposing(e)) flush() }} />
     </div>
   )
 }

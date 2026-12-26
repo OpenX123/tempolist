@@ -86,7 +86,7 @@ function QuickForm({ close, ...form }: Form & { close: () => void }) {
   }
   return (
     <form className="quickForm" onSubmit={(e) => { e.preventDefault(); void submit() }}>
-      <input ref={input} className="qtitle" placeholder="准备做什么？" autoComplete="off" maxLength={500} value={text} onChange={(e) => setText(e.target.value)}
+      <input ref={input} className="qtitle" enterKeyHint="done" placeholder="准备做什么？" autoComplete="off" maxLength={500} value={text} onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
           if (!isEnter(e)) return
           e.preventDefault()

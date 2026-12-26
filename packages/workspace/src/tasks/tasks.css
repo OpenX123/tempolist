@@ -12,11 +12,11 @@ button.si{width:100%;text-align:left}.emoji{font-style:normal;width:17px;text-al
 /* 抽屉复用面板层，返回键和 Esc 的逐层关闭一致。 */
 #over:has(>.popbox>.sidebar){justify-content:flex-start;align-items:stretch}
 #over .popbox:has(>.sidebar){width:min(320px,86vw);max-height:none;border:0;border-radius:0 19px 19px 0;padding:0;animation:drawer .17s ease-out}
-.popbox>.sidebar{width:100%;height:100%;border:0;padding-top:calc(16px + env(safe-area-inset-top))}
+.popbox>.sidebar{width:100%;height:100%;border:0;padding-top:calc(16px + var(--safe-top))}
 @media(max-width:760px){
  .fixedList .groupbar{height:48px}
  #over.menu:has(>.popbox>.dropTop){background:transparent;align-items:flex-start;justify-content:flex-end}
- #over.menu .popbox:has(>.dropTop){width:min(250px,86vw);border-radius:25px;background:var(--glass);backdrop-filter:blur(24px);margin:calc(12px + env(safe-area-inset-top)) 13px 0 0;padding-bottom:0;animation:appear .14s}
+ #over.menu .popbox:has(>.dropTop){width:min(250px,86vw);border-radius:25px;background:var(--glass);backdrop-filter:blur(24px);margin:calc(12px + var(--safe-top)) 13px 0 0;padding-bottom:0;animation:appear .14s}
 }
 .taskrow[role=checkbox]:hover .rowright{margin-right:0}.taskspace:has(+.batching) .taskscroll{padding-bottom:110px}
 span.rd{line-height:1.35}

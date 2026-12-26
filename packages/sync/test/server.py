@@ -19,7 +19,8 @@ from app.models import Base, ChangeLog, Receipt, Session, User, Workspace
 
 async def handle(app, cmd: dict):
     kind = cmd["cmd"]
-    async with app.state.db.write() as s:
+    # 只读查询不排队等写锁。机器很忙时一次大提交可能持锁数秒，等不到就会报错并带倒整个测试服务。
+    async with (app.state.db.read() if kind == "stats" else app.state.db.write()) as s:
         if kind == "login":
             user = (await s.execute(select(User).where(User.email == cmd["email"]))).scalar_one_or_none()
             if not user:

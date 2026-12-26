@@ -2,6 +2,7 @@ import { createApi } from '@tempolist/sync'
 import { useEffect, useState } from 'react'
 import type { FormEvent, InputHTMLAttributes, ReactNode } from 'react'
 import { notify } from '../store'
+import { useLayer } from '../ui'
 import { leavePage, toPage } from './route'
 import type { PageName } from './route'
 import { offerMigration, probe, reason, signIn, deviceTimezone } from './session'
@@ -132,6 +133,7 @@ function Reset({ site, params, go }: PageProps) {
 }
 
 export function Shell({ children, onBack }: { children: ReactNode; onBack?: () => void }) {
+  useLayer(!!onBack, () => onBack?.())
   return (
     <main className="sitePage">
       {children}
