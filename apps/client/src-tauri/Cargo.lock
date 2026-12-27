@@ -3321,6 +3321,8 @@ dependencies = [
  "tauri",
  "tauri-build",
  "tempolist-core",
+ "windows",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

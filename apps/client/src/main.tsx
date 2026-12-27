@@ -9,10 +9,12 @@ import { createRoot } from 'react-dom/client'
 import { connectAndroid, keyboardOnFocus, toBase64 } from './android'
 
 const android = /Android/.test(navigator.userAgent)
+const windows = /Windows/.test(navigator.userAgent)
 setShell({
-  name: `时序清单 · ${android ? 'Android' : 'macOS'}`,
+  name: `时序清单 · ${android ? 'Android' : windows ? 'Windows' : 'macOS'}`,
   limits: android
     ? '已收到的提醒断网也会响。应用在后台或息屏时，其他设备的改动可能要等你回到应用才更新，期间仍按原来的时间提醒。'
+    : windows ? '关闭窗口后会在系统托盘继续运行。完全退出或电脑休眠时无法提醒。'
     : '关闭窗口后仍在菜单栏接收改动。完全退出后不再接收其他设备的改动，已安排的提醒仍按退出前的时间响。',
   notifyStatus: () => invoke<NotifyStatus>('notify_status'),
   requestNotify: () => invoke<NotifyStatus>('request_notify'),

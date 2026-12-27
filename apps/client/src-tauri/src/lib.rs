@@ -1,6 +1,7 @@
 //! 安装版外壳：把界面的调用转给 tempolist-core，把核心的事件转给界面。平台能力在 desktop.rs 和 android.rs。
 #[cfg_attr(target_os = "android", path = "android.rs")]
-#[cfg_attr(not(target_os = "android"), path = "desktop.rs")]
+#[cfg_attr(target_os = "macos", path = "desktop.rs")]
+#[cfg_attr(windows, path = "windows.rs")]
 mod platform;
 
 use serde::Serialize;
