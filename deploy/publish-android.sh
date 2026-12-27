@@ -36,6 +36,19 @@ cd /opt/1panel/www/sites/tempolist
 release=$(mktemp -d releases/android.XXXXXXXX)
 tar xmf - -C "$release"
 (cd "$release" && sha256sum -c SHA256SUMS)
+exec 9>.publish.lock
+flock 9
+if test -f download/latest.json; then
+  python3 - "$release/latest.json" <<"PY"
+import json,sys
+with open("download/latest.json") as f:
+    old=json.load(f)
+with open(sys.argv[1]) as f:
+    new=json.load(f)
+if new["versionCode"] <= old["versionCode"] and new["sha256"] != old["sha256"]:
+    raise SystemExit("Refusing to publish a different APK without increasing versionCode")
+PY
+fi
 chmod 755 "$release"
 chmod 644 "$release"/*
 ln -s "$release" "$release.link"
