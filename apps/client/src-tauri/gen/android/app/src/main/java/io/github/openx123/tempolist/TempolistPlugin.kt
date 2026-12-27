@@ -38,6 +38,7 @@ import kotlin.concurrent.thread
 
 @InvokeArg class ListenArgs { lateinit var channel: Channel }
 @InvokeArg class PlanArgs { lateinit var plan: String }
+@InvokeArg class WidgetArgs { lateinit var content: String }
 @InvokeArg class SecretArgs { lateinit var key: String; var value: String? = null }
 @InvokeArg class UrlArgs { lateinit var url: String }
 @InvokeArg class SettingsArgs { lateinit var kind: String }
@@ -79,6 +80,7 @@ class TempolistPlugin(private val activity: Activity) : Plugin(activity) {
   inner class Page {
     @JavascriptInterface fun insets() = insets
     @JavascriptInterface fun dark(yes: Boolean) = activity.runOnUiThread { paint(yes) }
+    @JavascriptInterface fun keyboard() { web.post { WindowCompat.getInsetsController(activity.window, web).show(WindowInsetsCompat.Type.ime()) } }
   }
   /** 应用的深浅色可以和系统不同，系统栏图标跟着应用走。记住上次的颜色，下次启动不闪白。 */
   private fun paint(dark: Boolean) {
@@ -130,7 +132,8 @@ class TempolistPlugin(private val activity: Activity) : Plugin(activity) {
     val id = intent.getStringExtra(Reminders.ID) ?: return
     if (channel == null || id == look.getString("opened", null)) return
     look.edit { putString("opened", id) }
-    send("open") { put("workspace", intent.getStringExtra(Reminders.WORKSPACE)); put("task_id", intent.getStringExtra(Reminders.TASK)) }
+    web.requestFocus() // 没有焦点时页面里的输入框也得不到焦点
+    send("open") { put("workspace", intent.getStringExtra(Reminders.WORKSPACE).orEmpty()); put("task_id", intent.getStringExtra(Reminders.TASK)); if (intent.hasExtra(PRIORITY)) put(PRIORITY, intent.getIntExtra(PRIORITY, 0)) }
   }
   @Command fun listen(invoke: Invoke) {
     channel = invoke.parseArgs(ListenArgs::class.java).channel
@@ -143,6 +146,10 @@ class TempolistPlugin(private val activity: Activity) : Plugin(activity) {
 
   @Command fun schedule(invoke: Invoke) {
     Reminders.replace(context, invoke.parseArgs(PlanArgs::class.java).plan)
+    invoke.resolve()
+  }
+  @Command fun widget(invoke: Invoke) {
+    Widgets.replace(context, invoke.parseArgs(WidgetArgs::class.java).content)
     invoke.resolve()
   }
   @Command @PermissionCallback fun status(invoke: Invoke) {

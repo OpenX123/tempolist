@@ -35,6 +35,7 @@ security-framework = { version = "3", default-features = false }
 
 [target.'cfg(target_os = "android")'.dependencies]
 base64 = "0.23"
+jni = "0.21"
 
 [profile.release]
 codegen-units = 1

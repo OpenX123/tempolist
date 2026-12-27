@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 与 packages/workspace/src/styles/base.css 的颜色一致 -->
+<resources>
+    <color name="widget_bg">#FFFFFF</color>
+    <color name="widget_text">#20232A</color>
+    <color name="widget_muted">#6F7583</color>
+    <color name="widget_line">#C3C8D2</color>
+    <color name="widget_chip">#E9EDFE</color>
+    <color name="widget_blue">#4C73F9</color>
+    <color name="widget_orange">#F0A020</color>
+    <color name="widget_red">#E5484D</color>
+    <color name="widget_cell">#F5F6F9</color>
+    <color name="widget_q3">#FF697F</color>
+    <color name="widget_q2">#F6A326</color>
+    <color name="widget_q1">#4E74FC</color>
+    <color name="widget_q0">#21BB8B</color>
+</resources>

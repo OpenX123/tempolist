@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="添加任务">
+    <ImageView android:layout_width="54dp" android:layout_height="54dp" android:layout_gravity="center" android:padding="12dp" android:background="@drawable/widget_round"
+        android:src="@drawable/widget_add" android:tint="#FFF" android:importantForAccessibility="no" />
+</FrameLayout>

@@ -19,3 +19,6 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# 由 android.rs 按名字实现
+-keep class io.github.openx123.tempolist.Native { *; }

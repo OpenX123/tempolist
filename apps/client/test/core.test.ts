@@ -1,6 +1,6 @@
 // 只有安装版才有的行为：单进程单引擎、强制结束后恢复、系统安全存储、网络边界、提醒计划。编号见 docs/04-功能规范。
-import { applyLocal, createTask, updateTask } from '@tempolist/domain'
-import type { State } from '@tempolist/domain'
+import { addChecklistItem, applyLocal, completeTask, createTask, emptyState, mergeChanges, updateTask } from '@tempolist/domain'
+import type { Mutation, Repeat, State } from '@tempolist/domain'
 import { listWorkspaces, openRepo, saveWorkspace, setActiveKey } from '@tempolist/storage'
 import type { WorkspaceInfo } from '@tempolist/storage'
 import { createApi } from '@tempolist/sync'
@@ -279,4 +279,31 @@ it('连续提交按发出的先后生效', async () => {
   const saved = [a.repo.commit(first), ...Array.from({ length: 20 }, (_, i) => a.repo.commit(updateTask(s, first[0].id, { title: String(i) })))]
   await Promise.all(saved)
   expect((await a.repo.load()).task[first[0].id].title).toBe('19')
+})
+
+it('WID-04 小组件完成任务与界面里完成的改动完全相同，含重复任务的下一次', async () => {
+  const cases: [Repeat | null, string][] = [
+    [null, '2026-12-27'], ['daily', '2026-12-31'], ['weekdays', '2027-01-01'], ['weekly', '2026-12-28'],
+    ['monthly', '2027-01-31'], ['monthly', '2026-11-30'], ['yearly', '2028-02-29'],
+  ]
+  for (const [repeat, due_date] of cases) {
+    const info: WorkspaceInfo = { key: `w${++n}`, kind: 'account', workspace_id: 'w', timezone: TZ, created_at: '2026-12-25T00:00:00.000Z', server_url: 'http://127.0.0.1:1', instance_id: 'i', site_name: null, user: null, token: null, auth: 'ok', migrated_to: null }
+    await saveWorkspace(info)
+    const repo = await openRepo(info)
+    let state = emptyState()
+    const go = async (m: Mutation[]) => { state = mergeChanges(state, await repo.commit(m)) }
+    const made = createTask(state, { title: '交房租', due_date, start_time: '09:00', remind_before: 5, repeat, tag_ids: [] }, TZ)
+    const id = made[0]!.id
+    await go(made)
+    await go(addChecklistItem(state, id, '转账'))
+    await go(addChecklistItem(state, id, '截图'))
+    if (repeat === 'monthly' && due_date === '2026-11-30') await go([{ ...updateTask(state, id, { title: '月底' })[0]!, changes: { repeat_anchor: '2026-10-31' }, base: { repeat_anchor: null } } as Mutation])
+    const want = completeTask(state, id)
+    await core('').call('complete', { ws: info.key, id })
+    const got = (await repo.pending()).at(-1)!.mutations
+    const plain = (all: Mutation[]) => all.map((m) => ({ ...m, id: m.entity === 'history' ? '' : m.id, changes: { ...m.changes, created_at: '', updated_at: '', completed_at: (m.changes as { completed_at?: string }).completed_at ? 'x' : null } }))
+    expect(plain(got), `${repeat} ${due_date}`).toEqual(plain(want))
+    expect(got).toHaveLength(repeat ? 5 : 2)
+    repo.close()
+  }
 })

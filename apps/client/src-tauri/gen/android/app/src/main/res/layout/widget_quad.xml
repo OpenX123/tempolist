@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 名称和颜色与 packages/workspace/src/quadrants/Quadrants.tsx 一致。顶栏和每格的加号只显示其一，见 Widgets.quad -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/widget_bg" android:clipToOutline="true" android:orientation="vertical" android:padding="6dp">
+    <LinearLayout android:id="@+id/top" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="34dp" android:gravity="center_vertical" android:paddingStart="8dp">
+        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="四象限" android:textSize="14sp" android:textStyle="bold" android:textColor="@color/widget_text" android:maxLines="1" />
+        <ImageView android:id="@+id/refresh" android:layout_width="40dp" android:layout_height="34dp" android:paddingHorizontal="11dp" android:paddingVertical="8dp"
+            android:src="@drawable/widget_refresh" android:contentDescription="刷新" />
+        <ImageView android:id="@+id/add" android:layout_width="40dp" android:layout_height="34dp" android:paddingHorizontal="9dp" android:paddingVertical="6dp"
+            android:src="@drawable/widget_add" android:contentDescription="添加任务" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginBottom="2dp" android:baselineAligned="false">
+        <LinearLayout style="@style/WidgetCell" android:layout_marginEnd="2dp">
+            <LinearLayout style="@style/WidgetCellHead">
+                <TextView style="@style/WidgetCellMark" android:text="Ⅰ" android:backgroundTint="@color/widget_q3" />
+                <TextView android:id="@+id/name3" style="@style/WidgetCellName" />
+                <ImageView android:id="@+id/add3" style="@style/WidgetCellAdd" android:contentDescription="添加到重要且紧急" />
+            </LinearLayout>
+            <ListView android:id="@+id/list3" style="@style/WidgetCellList" />
+            <TextView android:id="@+id/empty3" style="@style/WidgetCellEmpty" />
+        </LinearLayout>
+        <LinearLayout style="@style/WidgetCell" android:layout_marginStart="2dp">
+            <LinearLayout style="@style/WidgetCellHead">
+                <TextView style="@style/WidgetCellMark" android:text="Ⅱ" android:backgroundTint="@color/widget_q2" />
+                <TextView android:id="@+id/name2" style="@style/WidgetCellName" />
+                <ImageView android:id="@+id/add2" style="@style/WidgetCellAdd" android:contentDescription="添加到重要不紧急" />
+            </LinearLayout>
+            <ListView android:id="@+id/list2" style="@style/WidgetCellList" />
+            <TextView android:id="@+id/empty2" style="@style/WidgetCellEmpty" />
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="2dp" android:baselineAligned="false">
+        <LinearLayout style="@style/WidgetCell" android:layout_marginEnd="2dp">
+            <LinearLayout style="@style/WidgetCellHead">
+                <TextView style="@style/WidgetCellMark" android:text="Ⅲ" android:backgroundTint="@color/widget_q1" />
+                <TextView android:id="@+id/name1" style="@style/WidgetCellName" />
+                <ImageView android:id="@+id/add1" style="@style/WidgetCellAdd" android:contentDescription="添加到不重要但紧急" />
+            </LinearLayout>
+            <ListView android:id="@+id/list1" style="@style/WidgetCellList" />
+            <TextView android:id="@+id/empty1" style="@style/WidgetCellEmpty" />
+        </LinearLayout>
+        <LinearLayout style="@style/WidgetCell" android:layout_marginStart="2dp">
+            <LinearLayout style="@style/WidgetCellHead">
+                <TextView style="@style/WidgetCellMark" android:text="Ⅳ" android:backgroundTint="@color/widget_q0" />
+                <TextView android:id="@+id/name0" style="@style/WidgetCellName" />
+                <ImageView android:id="@+id/add0" style="@style/WidgetCellAdd" android:contentDescription="添加到不重要不紧急" />
+            </LinearLayout>
+            <ListView android:id="@+id/list0" style="@style/WidgetCellList" />
+            <TextView android:id="@+id/empty0" style="@style/WidgetCellEmpty" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

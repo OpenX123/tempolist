@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/widget_bg" android:clipToOutline="true" android:orientation="vertical" android:paddingHorizontal="4dp" android:paddingTop="4dp">
+    <LinearLayout android:id="@+id/top" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="38dp" android:gravity="center_vertical" android:paddingStart="8dp">
+        <TextView android:id="@+id/count" android:layout_width="wrap_content" android:layout_height="wrap_content" android:includeFontPadding="false"
+            android:textSize="26dp" android:textColor="@color/widget_blue" android:fontFamily="sans-serif-medium" />
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="8dp" android:orientation="vertical">
+            <TextView android:layout_width="match_parent" android:layout_height="17dp" android:gravity="center_vertical" android:includeFontPadding="false" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="8dp" android:autoSizeMaxTextSize="12sp" android:text="今日待办" android:textSize="12sp" android:textStyle="bold" android:textColor="@color/widget_text" android:maxLines="1" />
+            <TextView android:id="@+id/date" android:layout_width="match_parent" android:layout_height="16dp" android:gravity="center_vertical" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="8dp" android:autoSizeMaxTextSize="11sp" android:includeFontPadding="false" android:textSize="11sp" android:textColor="@color/widget_muted" android:maxLines="1" />
+        </LinearLayout>
+        <ImageView android:id="@+id/add" android:layout_width="38dp" android:layout_height="38dp" android:paddingHorizontal="8dp" android:paddingVertical="8dp"
+            android:src="@drawable/widget_add" android:contentDescription="添加任务" />
+    </LinearLayout>
+    <ListView android:id="@+id/list" android:layout_width="match_parent" android:layout_height="match_parent" android:divider="@null" android:clipToPadding="false" android:paddingBottom="6dp" />
+    <TextView android:id="@+id/empty" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:paddingBottom="24dp"
+        android:textSize="13sp" android:textColor="@color/widget_muted" />
+</LinearLayout>

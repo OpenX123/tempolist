@@ -6,7 +6,7 @@ import type { NotifyStatus, OpenedTask } from '@tempolist/workspace/shell'
 import '@tempolist/workspace/styles.css'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { connectAndroid, toBase64 } from './android'
+import { connectAndroid, keyboardOnFocus, toBase64 } from './android'
 
 const android = /Android/.test(navigator.userAgent)
 setShell({
@@ -19,7 +19,11 @@ setShell({
   openSystemSettings: (kind) => invoke('open_system_settings', { kind }),
   saveFile: async (name, bytes) => invoke<boolean>('save_file', android ? { data: await toBase64(bytes) } : bytes, { headers: { name: encodeURIComponent(name) } }),
   onOpenTask(cb) {
-    const take = () => void invoke<OpenedTask | null>('take_opened_task').then((t) => t && cb(t))
+    const take = () => void invoke<OpenedTask | null>('take_opened_task').then((t) => {
+      if (!t) return
+      if (!t.task_id) keyboardOnFocus()
+      cb(t)
+    })
     take()
     const stop = listen('opened-task', take)
     return () => void stop.then((f) => f())

@@ -23,6 +23,8 @@ pub trait Host: Send + Sync + 'static {
     fn set_secret(&self, key: &str, value: Option<&str>) -> Result<(), String>;
     /// 用整份计划替换系统中已安排的提醒，包含本机全部工作区，按时间升序。相同 id 已经展示过的不得再次展示。
     fn schedule(&self, plan: &[Reminder]);
+    /// 桌面小组件显示的内容可能变了。用得上的平台才调用 content 读取，格式见 Store::widget。
+    fn widget(&self, _content: &dyn Fn() -> Option<Value>) {}
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -97,6 +99,24 @@ impl Inner {
     }
 }
 
+/// after 之后的完整批次，与 apply_changes 命令的参数一致。
+#[derive(Deserialize)]
+pub struct Page { pub after: i64, pub cursor: i64, pub changes: Vec<model::Change> }
+
+/// 应用没有运行、只有小组件时完成一项任务。写入数据库后随即关闭，提醒计划、小组件内容和上传由调用方处理。
+/// pages 是小组件自己取回、数据库可能还没有的改动，先补上。同一进程里已有 Core 时不能用，内存副本会过期，应改用它的同名命令。
+pub fn complete_alone(dir: &Path, ws: &str, id: &str, pages: &[Page]) -> Result<Value, Box<dyn std::error::Error>> {
+    let (plans, inbox) = mpsc::channel();
+    let mut store = Store::open(dir, Arc::new(|_| {}), plans, mpsc::channel().0)?;
+    let done = |s: &mut Store| -> Res<Value> {
+        for p in pages { s.apply_changes(ws, p.after, &p.changes, p.cursor)? }
+        s.complete(ws, id)?;
+        s.replan()?;
+        Ok(json!({ "plan": inbox.try_iter().last(), "content": s.widget()?, "unsent": s.unsent(ws)? }))
+    };
+    done(&mut store).map_err(|e| e.message.into())
+}
+
 pub struct Core { inner: Arc<Inner>, rt: Option<Runtime> }
 /// 从参数中取一项。
 fn arg<T: DeserializeOwned>(args: &mut Value, key: &str) -> Res<T> { Ok(serde_json::from_value(args[key].take())?) }
@@ -106,8 +126,9 @@ impl Core {
     pub fn open(dir: &Path, host: Box<dyn Host>, emit: impl Fn(Value) + Send + Sync + 'static) -> Result<Core, Box<dyn std::error::Error>> {
         let emit: Emit = Arc::new(emit);
         let (plans, inbox) = mpsc::channel::<Vec<Reminder>>();
+        let (touched, touches) = mpsc::channel::<()>();
         let inner = Arc::new(Inner {
-            store: Mutex::new(Store::open(dir, emit.clone(), plans)?), host, emit, http: net::client()?, requests: Mutex::default(), engine: Mutex::default(),
+            store: Mutex::new(Store::open(dir, emit.clone(), plans, touched)?), host, emit, http: net::client()?, requests: Mutex::default(), engine: Mutex::default(),
         });
         // 系统排程可能较慢，放到单独的线程，保存任务不用等它。积压时只交最新一份。
         let weak = Arc::downgrade(&inner);
@@ -115,6 +136,13 @@ impl Core {
             let plan = inbox.try_iter().last().unwrap_or(plan);
             let Some(inner) = weak.upgrade() else { return };
             inner.host.schedule(&plan);
+        })?;
+        let weak = Arc::downgrade(&inner);
+        std::thread::Builder::new().name("tempolist-widget".into()).spawn(move || while touches.recv().is_ok() {
+            std::thread::sleep(std::time::Duration::from_millis(100)); // 连续改动合成一次
+            touches.try_iter().for_each(drop);
+            let Some(inner) = weak.upgrade() else { return };
+            inner.host.widget(&|| { let read = inner.store().widget(); read.map_err(|e| inner.report(&e)).ok() });
         })?;
         let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(2).thread_name("tempolist-sync").enable_all().build()?;
         let core = Core { inner, rt: Some(rt) };
@@ -177,6 +205,8 @@ impl Core {
             "apply_changes" => { core.store().apply_changes(ws, arg(a, "after")?, &arg::<Vec<_>>(a, "changes")?, arg(a, "cursor")?)?; false }
             "replace_snapshot" => { core.store().replace_snapshot(ws, &arg::<Vec<_>>(a, "items")?, arg(a, "version")?)?; false }
             "commit" => { core.store().commit(ws, &arg::<String>(a, "id")?, arg(a, "mutations")?)?; true }
+            "complete" => { core.store().complete(ws, &arg::<String>(a, "id")?)?; true }
+            "unsent" => return Ok(json!(core.store().unsent(ws)?)),
             "acknowledge" => { core.store().acknowledge(ws, &arg::<Vec<_>>(a, "results")?)?; true }
             "set_aside" => { core.store().set_aside(ws, &arg(a, "result")?)?; true }
             "resolve" => { core.store().resolve(ws, &arg::<String>(a, "id")?, arg(a, "mutations")?)?; true }

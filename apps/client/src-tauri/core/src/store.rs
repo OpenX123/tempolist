@@ -1,8 +1,8 @@
 //! 本机数据库。全部工作区在同一个 SQLite 文件里，按工作区键区分。
 //! rows 只放服务端确认过的值，界面值由 rows 叠加 outbox 得出。本地工作区没有 outbox，直接写 rows。
 //! 每次写入是一个事务，提交成功后才更新内存和通知界面。失败时丢弃内存中的副本，下次从库中重读。
-// shortcut: 内存副本假定只有一个进程打开这个库。需要小组件、分享扩展等第二个进程写入时，再改为按库的变更重读。
-use crate::model::{apply_local, joins, split, Action, Change, Entity, Mutation, OpResult, State, StoredConflict};
+// shortcut: 内存副本假定只有一个进程打开这个库。小组件只读交出去的一份内容，不碰这个库。需要分享扩展等第二个进程写入时，再改为按库的变更重读。
+use crate::model::{apply_local, complete, joins, split, Action, Change, Entity, Mutation, OpResult, State, StoredConflict};
 use crate::{fail, plan, Emit, Reminder, Res};
 use jiff::Timestamp;
 use rusqlite::{params, Connection, OptionalExtension};
@@ -83,13 +83,14 @@ pub struct Store {
     handed: Vec<Reminder>,
     emit: Emit,
     plans: mpsc::Sender<Vec<Reminder>>,
+    touched: mpsc::Sender<()>,
 }
 pub fn now_ms() -> i64 { Timestamp::now().as_millisecond() }
 pub fn now_iso() -> String { Timestamp::now().strftime("%Y-%m-%dT%H:%M:%S.%3fZ").to_string() }
 pub fn new_id() -> String { Uuid::new_v4().to_string() }
 
 impl Store {
-    pub fn open(dir: &Path, emit: Emit, plans: mpsc::Sender<Vec<Reminder>>) -> Result<Store, Box<dyn std::error::Error>> {
+    pub fn open(dir: &Path, emit: Emit, plans: mpsc::Sender<Vec<Reminder>>, touched: mpsc::Sender<()>) -> Result<Store, Box<dyn std::error::Error>> {
         std::fs::create_dir_all(dir)?;
         let conn = Connection::open(dir.join("tempolist.db"))?;
         // 先核对版本再做任何写入，旧版应用不能改动新版的数据。
@@ -98,7 +99,7 @@ impl Store {
         conn.pragma_update(None, "journal_mode", "WAL")?;
         if version < 1 { conn.execute_batch(&format!("BEGIN IMMEDIATE; {SCHEMA} PRAGMA user_version = {VERSION}; COMMIT;"))? }
         conn.set_prepared_statement_cache_capacity(64);
-        let mut store = Store { conn, repos: HashMap::new(), infos: HashMap::new(), active: None, rev: 0, handed: vec![], emit, plans };
+        let mut store = Store { conn, repos: HashMap::new(), infos: HashMap::new(), active: None, rev: 0, handed: vec![], emit, plans, touched };
         store.active = store.meta("", "active").map_err(|e| e.message)?.and_then(|v| v.as_str().map(String::from));
         Ok(store)
     }
@@ -209,6 +210,7 @@ impl Store {
             }
         }
         if moved { self.hand_over(false)? }
+        else if !changes.is_empty() && self.active.as_deref() == Some(ws) { let _ = self.touched.send(()); }
         Ok(())
     }
     fn write(&self, ws: &str, changes: &[Change]) -> Res<()> {
@@ -246,6 +248,18 @@ impl Store {
             if r.account { s.enqueue(ws, r, mutations)? } else { s.write(ws, &changes)?; r.base = r.view.clone() }
             Ok(changes)
         })
+    }
+    /// 从小组件完成一项。已完成、已删除的不再改动。
+    pub fn complete(&mut self, ws: &str, id: &str) -> Res<()> {
+        let r = self.take(ws)?;
+        let mutations = complete(&r.view, id, &now_iso());
+        self.repos.insert(ws.into(), r);
+        if mutations.is_empty() { Ok(()) } else { self.commit(ws, "widget", mutations) }
+    }
+    /// 待上传的操作，每条是一个可以直接发送的请求正文。服务器按编号和内容去重，所以只能原样发送，不能重新序列化。
+    pub fn unsent(&mut self, ws: &str) -> Res<Vec<String>> {
+        if self.info(ws)?.kind != "account" { return Ok(vec![]) }
+        Ok(self.outbox(ws)?.iter().map(|o| json!({ "operations": [{ "operation_id": o.operation_id, "mutations": o.mutations }] }).to_string()).collect())
     }
     pub fn outbox(&mut self, ws: &str) -> Res<Vec<Item>> {
         let r = self.take(ws)?;
@@ -419,7 +433,31 @@ impl Store {
             self.handed = next.clone();
             let _ = self.plans.send(next);
         }
+        let _ = self.touched.send(()); // 切换账号、改时区、重启后也走到这里
         Ok(())
+    }
+
+    // —— 桌面小组件 ——
+
+    /// 当前工作区未完成的任务。登录账号且同步过的，另带服务器地址和游标，供小组件在后台补拉。没有工作区时为空值。
+    pub fn widget(&mut self) -> Res<Value> {
+        let Some(ws) = self.active.clone() else { return Ok(Value::Null) };
+        let Some(info) = self.registered(&ws)? else { return Ok(Value::Null) };
+        let account = info.kind == "account";
+        // 与 packages/workspace/src/store.ts 的 zoneOf 一致
+        let chosen = self.meta(&ws, "prefs")?.and_then(|p| p["timezone"].as_str().map(String::from));
+        let zone = match chosen {
+            Some(zone) if zone == "system" || !account => zone,
+            _ if account => info.timezone,
+            _ => "Asia/Shanghai".into(),
+        };
+        let cursor = if account { self.cursor(&ws)? } else { None };
+        let r = self.take(&ws)?;
+        let tasks: Vec<_> = r.view.table(Entity::Task).iter().filter(|(_, t)| t["status"] == "todo" && t["deleted_at"].is_null()).map(|(id, t)| json!({
+            "id": id, "title": t["title"], "due_date": t["due_date"], "start_time": t["start_time"], "priority": t["priority"], "sort_order": t["sort_order"],
+        })).collect();
+        self.repos.insert(ws.clone(), r);
+        Ok(json!({ "ws": ws, "zone": zone, "server": cursor.and(info.server_url), "cursor": cursor, "tasks": tasks }))
     }
 }
 
@@ -432,7 +470,7 @@ mod tests {
     fn 到点后还没响的提醒不会被别的编辑冲掉() {
         let dir = std::env::temp_dir().join(format!("tempolist-late-{}", std::process::id()));
         let (plans, inbox) = mpsc::channel();
-        let mut s = Store::open(&dir, Arc::new(|_| {}), plans).unwrap();
+        let mut s = Store::open(&dir, Arc::new(|_| {}), plans, mpsc::channel().0).unwrap();
         let ws = Info { key: "w".into(), kind: "local".into(), workspace_id: "w".into(), timezone: "UTC".into(), created_at: String::new(), server_url: None,
             instance_id: None, site_name: None, user: None, token: None, auth: "ok".into(), migrated_to: None };
         s.save(&ws).unwrap();

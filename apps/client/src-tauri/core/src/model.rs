@@ -1,7 +1,8 @@
 //! 实体、改动和冲突的规则。与 packages/domain/src/commands.ts、packages/storage/src/conflicts.ts 对应，两边一起改。
 use serde::ser::{Serialize, SerializeStruct, Serializer};
 use serde::Deserialize;
-use serde_json::{Map, Value};
+use jiff::{civil::{Date, Weekday}, ToSpan};
+use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 use uuid::Uuid;
@@ -213,6 +214,61 @@ pub fn same(a: &Value, b: &Value) -> bool {
         (Value::Object(x), Value::Object(y)) => x.len() == y.len() && x.iter().all(|(k, v)| y.get(k).is_some_and(|w| same(v, w))),
         _ => a == b,
     }
+}
+
+/// 完成一次。与 commands.ts 的 completeTask 对应：重复任务在同一操作内生成唯一的下一项，检查项一并带过去。
+pub fn complete(s: &State, id: &str, at: &str) -> Vec<Mutation> {
+    let Some(t) = s.get(Task, id).filter(|t| t["status"] == "todo" && t["deleted_at"].is_null()) else { return vec![] };
+    let fields = |v: Value| match v { Value::Object(f) => f, _ => Fields::new() };
+    let create = |entity: Entity, id: String, data: Value| {
+        let mut changes = fields(data);
+        for key in ["created_at", "updated_at"] { changes.insert(key.into(), at.into()); }
+        Mutation { entity, id, action: Action::Create, base_version: None, changes: Some(changes), base: None, if_absent: Some(true), if_untouched: None }
+    };
+    let mut out = vec![Mutation {
+        entity: Task, id: id.into(), action: Action::Update, base_version: t["version"].as_i64(),
+        changes: Some(fields(json!({ "status": "done", "completed_at": at, "updated_at": at }))),
+        base: Some(fields(json!({ "status": t["status"], "completed_at": t["completed_at"] }))), if_absent: None, if_untouched: None,
+    }, create(History, Uuid::new_v4().to_string(), json!({ "task_id": id, "action": "completed", "detail": {} }))];
+    let due = t["due_date"].as_str().zip(t["repeat"].as_str()).and_then(|(due, repeat)| next_due(due, repeat, t["repeat_anchor"].as_str()));
+    let (Some(due), Some(next)) = (due, successor(id).filter(|n| s.get(Task, n).is_none())) else { return out };
+    let mut data = Value::clone(t);
+    if let Some(row) = data.as_object_mut() {
+        for key in ["id", "version"] { row.remove(key); }
+        row.extend(fields(json!({
+            "status": "todo", "progress": 0, "completed_at": null, "deleted_at": null, "reschedule_count": 0, "due_date": due,
+            "series_id": t["series_id"].as_str().unwrap_or(id), "prev_id": id,
+        })));
+    }
+    out.push(create(Task, next.clone(), data));
+    let mut items: Vec<_> = s.table(Checklist).iter().filter(|(_, c)| c["task_id"] == id).collect();
+    items.sort_by(|(_, a), (_, b)| f64::total_cmp(&a["sort_order"].as_f64().unwrap_or(0.0), &b["sort_order"].as_f64().unwrap_or(0.0))
+        .then_with(|| a["created_at"].as_str().cmp(&b["created_at"].as_str())));
+    for (item, c) in items {
+        let (Ok(space), title, order) = (Uuid::parse_str(&next), &c["title"], &c["sort_order"]) else { continue };
+        out.push(create(Checklist, Uuid::new_v5(&space, item.as_bytes()).to_string(), json!({ "task_id": next, "title": title, "is_done": false, "sort_order": order })));
+    }
+    out
+}
+/// 以本次计划日推算下一次。与 dates.ts 的 nextDue 对应。
+fn next_due(due: &str, repeat: &str, anchor: Option<&str>) -> Option<String> {
+    let day: Date = due.parse().ok()?;
+    let anchor: Date = anchor.unwrap_or(due).parse().ok()?;
+    let months = |n: i64| {
+        let first = day.first_of_month().checked_add(n.months()).ok()?;
+        first.with().day(anchor.day().min(first.days_in_month())).build().ok()
+    };
+    Some(match repeat {
+        "daily" => day.tomorrow().ok()?,
+        "weekly" => day.checked_add(7.days()).ok()?,
+        "monthly" => months(1)?,
+        "yearly" => months(12)?,
+        _ => {
+            let mut next = day.tomorrow().ok()?;
+            while matches!(next.weekday(), Weekday::Saturday | Weekday::Sunday) { next = next.tomorrow().ok()?; }
+            next
+        }
+    }.to_string())
 }
 
 fn successor(task: &str) -> Option<String> { Some(Uuid::new_v5(&Uuid::parse_str(task).ok()?, b"next").to_string()) }

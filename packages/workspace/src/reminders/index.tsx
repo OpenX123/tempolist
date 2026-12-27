@@ -1,9 +1,10 @@
 import { addDays, localNow, planReminders, toInstant } from '@tempolist/domain'
 import type { Reminder } from '@tempolist/domain'
 import { useEffect, useMemo, useState } from 'react'
+import { openQuickAdd } from '../quick/QuickAdd'
 import { shell } from '../shell'
 import type { NotifyStatus } from '../shell'
-import { closeAllPanels, closePanel, notify, openPanel, select, setPrefs, useApp } from '../store'
+import { closeAllPanels, closePanel, navigate, notify, openPanel, select, setPrefs, useApp } from '../store'
 import { Choice, Icon, IconButton } from '../ui'
 
 const SEEN = 'tempolist.reminded'
@@ -51,8 +52,13 @@ export function startReminders(): () => void {
     void askOnce()
     const stops = [
       useApp.subscribe((s, before) => { if (s.state.task !== before.state.task) void askOnce() }),
-      shell.onOpenTask(({ workspace, task_id }) => {
+      shell.onOpenTask(({ workspace, task_id, priority }) => {
         const { info, state } = useApp.getState()
+        if (!task_id) {
+          if (priority === null) navigate('tasks', 'today')
+          else navigate('quadrants')
+          return openQuickAdd(priority === null ? {} : { priority })
+        }
         if (info?.key === workspace && state.task[task_id]) open(task_id)
       }),
     ]

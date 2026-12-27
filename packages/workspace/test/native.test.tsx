@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // 安装版（macOS、安卓）与网页不同的界面行为。编号对应 docs/04-功能规范/06-原生提醒与升级.md。
-import { createTask } from '@tempolist/domain'
+import { addDays, createTask } from '@tempolist/domain'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -18,7 +18,7 @@ const { devInfo, memoryRepo } = await import('../src/dev')
 const { openReminders, startReminders } = await import('../src/reminders')
 const { openSettings } = await import('../src/settings/Settings')
 const { setShell } = await import('../src/shell')
-const { activate, deactivate, run, select, useApp } = await import('../src/store')
+const { activate, deactivate, navigate, run, select, useApp } = await import('../src/store')
 const { openMigration } = await import('../src/transfer')
 const { Detail } = await import('../src/tasks/Detail')
 const { PanelHost, ToastHost, closeTopLayer, useLayer } = await import('../src/ui')
@@ -71,13 +71,34 @@ test('首次使用时可请求系统通知权限', async () => {
   await user.click(await screen.findByRole('button', { name: /开启系统通知/ }))
   await screen.findByText(/系统通知已开启/)
 })
+test('WID-02 从小组件点添加时打开录入面板，默认今天，文字里的日期优先', async () => {
+  const stop = startReminders()
+  navigate('calendar')
+  act(() => tap({ workspace: '', task_id: null, priority: null }))
+  await user.type(screen.getByPlaceholderText('准备做什么？'), '交材料{Enter}')
+  act(() => tap({ workspace: '', task_id: null, priority: null }))
+  await user.type(screen.getByPlaceholderText('准备做什么？'), '明天开会{Enter}')
+  const { state, today } = useApp.getState()
+  const due = (title: string) => Object.values(state.task).find((t) => t.title === title)?.due_date
+  expect([due('交材料'), due('开会')]).toEqual([today, addDays(today, 1)])
+  stop()
+})
+test('WID-05 从四象限小组件点添加时带上那一格的优先级，不自动加日期', async () => {
+  const stop = startReminders()
+  act(() => tap({ workspace: '', task_id: null, priority: 2 }))
+  expect(useApp.getState().module).toBe('quadrants')
+  await user.type(screen.getByPlaceholderText('准备做什么？'), '写方案{Enter}')
+  const made = Object.values(useApp.getState().state.task).find((t) => t.title === '写方案')!
+  expect([made.priority, made.due_date]).toEqual([2, null])
+  stop()
+})
 test('NOT-03 点通知只打开当前工作区的任务', async () => {
   const stop = startReminders()
   let id = ''
   await act(async () => { await run((s) => { const m = createTask(s, { title: '续费' }, 'Asia/Shanghai'); id = m[0].id; return m }) })
-  act(() => tap({ workspace: '别的账号', task_id: id }))
+  act(() => tap({ workspace: '别的账号', task_id: id, priority: null }))
   expect(useApp.getState().selectedId).toBeNull()
-  act(() => tap({ workspace: devInfo.key, task_id: id }))
+  act(() => tap({ workspace: devInfo.key, task_id: id, priority: null }))
   expect(useApp.getState().selectedId).toBe(id)
   stop()
 })

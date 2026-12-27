@@ -3,13 +3,14 @@
 use crate::{NotifyStatus, OpenedTask, Permission};
 use serde::{de::DeserializeOwned, Deserialize};
 use serde_json::{json, Value};
-use std::{error::Error as StdError, fmt::Display};
+use jni::{objects::{JClass, JString}, JNIEnv};
+use std::{error::Error as StdError, fmt::Display, path::Path, sync::{Mutex, Weak}};
 use tauri::{
     ipc::{Channel, InvokeResponseBody},
     plugin::{Builder as Plugin, PluginHandle},
     AppHandle, Builder, Manager, RunEvent, Url, Webview, Wry,
 };
-use tempolist_core::{Host, Reminder};
+use tempolist_core::{CallError, Core, Host, Page, Reminder};
 
 type Error = Box<dyn StdError>;
 
@@ -45,6 +46,35 @@ async fn call<T: DeserializeOwned>(app: &AppHandle, command: &str, args: Value) 
     plugin(app).run_mobile_plugin_async(command, args).await.map_err(text)
 }
 
+/// 本进程正在运行的核心。小组件会在界面之外改动数据，持有这把锁的一方才能打开数据库。
+pub static LIVE: Mutex<Weak<Core>> = Mutex::new(Weak::new());
+
+/// Widget.kt 的 Native.complete。应用在运行就交给它的核心，否则临时打开数据库。返回 JSON，出错时只有 error。
+#[no_mangle]
+pub extern "system" fn Java_io_github_openx123_tempolist_Native_complete<'a>(mut env: JNIEnv<'a>, _: JClass<'a>, dir: JString<'a>, ws: JString<'a>, id: JString<'a>, pages: JString<'a>) -> JString<'a> {
+    let mut read = |s: &JString| env.get_string(s).map(String::from).map_err(text);
+    let done = (|| {
+        let (dir, ws, id, pages) = (read(&dir)?, read(&ws)?, read(&id)?, read(&pages)?);
+        let live = LIVE.lock().map_err(text)?;
+        let Some(core) = live.upgrade() else {
+            let pages: Vec<Page> = serde_json::from_str(&pages).map_err(text)?;
+            return tempolist_core::complete_alone(Path::new(&dir), &ws, &id, &pages).map_err(text)
+        };
+        drop(live);
+        let pages: Vec<Value> = serde_json::from_str(&pages).map_err(text)?;
+        tauri::async_runtime::block_on(async {
+            for mut page in pages {
+                page["ws"] = json!(ws);
+                core.call("apply_changes", page).await?;
+            }
+            core.call("complete", json!({ "ws": ws, "id": id })).await?;
+            Ok(json!({ "unsent": core.call("unsent", json!({ "ws": ws })).await? }))
+        }).map_err(|e: CallError| e.message)
+    })();
+    let out = done.unwrap_or_else(|e: String| json!({ "error": e })).to_string();
+    env.new_string(out).unwrap_or_default()
+}
+
 struct Android(PluginHandle<Wry>);
 impl Host for Android {
     fn secret(&self, key: &str) -> Result<Option<String>, String> {
@@ -61,6 +91,12 @@ impl Host for Android {
             eprintln!("提醒没有安排成功：{e}");
         }
     }
+    fn widget(&self, content: &dyn Fn() -> Option<Value>) {
+        let Some(content) = content() else { return };
+        if let Err(e) = self.0.run_mobile_plugin::<Value>("widget", json!({ "content": content.to_string() })) {
+            eprintln!("小组件没有更新：{e}");
+        }
+    }
 }
 pub fn host(app: &AppHandle) -> Result<Box<dyn Host>, Error> { Ok(Box::new(Android(plugin(app)))) }
 
@@ -69,7 +105,7 @@ pub fn host(app: &AppHandle) -> Result<Box<dyn Host>, Error> { Ok(Box::new(Andro
 enum Signal {
     Wake,
     Replan,
-    Open { workspace: String, task_id: String },
+    Open { workspace: String, task_id: Option<String>, priority: Option<u8> },
 }
 pub fn setup(app: &AppHandle) -> Result<(), Error> {
     let to = app.clone();
@@ -80,7 +116,7 @@ pub fn setup(app: &AppHandle) -> Result<(), Error> {
         tauri::async_runtime::spawn_blocking(move || match signal {
             Signal::Wake => if let Some(core) = crate::core(&app) { core.wake() },
             Signal::Replan => if let Some(core) = crate::core(&app) { core.replan() },
-            Signal::Open { workspace, task_id } => crate::open_task(&app, OpenedTask { workspace, task_id }),
+            Signal::Open { workspace, task_id, priority } => crate::open_task(&app, OpenedTask { workspace, task_id, priority }),
         });
         Ok(())
     });

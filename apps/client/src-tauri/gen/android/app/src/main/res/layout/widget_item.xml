@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 四象限和今日待办里的一行 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/task" android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:minHeight="23dp" android:gravity="center_vertical" android:paddingHorizontal="8dp" android:background="?android:attr/selectableItemBackground">
+    <TextView android:id="@+id/title" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:includeFontPadding="false"
+        android:textSize="13sp" android:textColor="@color/widget_text" android:maxLines="1" android:ellipsize="end" />
+    <TextView android:id="@+id/time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:includeFontPadding="false"
+        android:textSize="11sp" android:textColor="@color/widget_muted" android:maxLines="1" />
+</LinearLayout>

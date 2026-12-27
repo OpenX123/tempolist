@@ -1,4 +1,16 @@
 <resources>
     <string name="app_name">"时序清单"</string>
     <string name="main_activity_title">"时序清单"</string>
+    <string name="widget_name">任务列表</string>
+    <string name="widget_about">近 3 日、7 日或全部任务，可直接勾选</string>
+    <string name="widget_short_name">任务列表（矮）</string>
+    <string name="widget_short_about">近 3 日、7 日或全部任务，可直接勾选，按钮在左边</string>
+    <string name="widget_quad_name">四象限</string>
+    <string name="widget_quad_about">按重要和紧急分成四格，每格可单独滑动</string>
+    <string name="widget_quad_short_name">四象限（矮）</string>
+    <string name="widget_quad_short_about">按重要和紧急分成四格，每格都能直接添加</string>
+    <string name="widget_today_name">今日待办</string>
+    <string name="widget_today_about">今天要做的和已经过期的</string>
+    <string name="widget_add_name">快捷添加</string>
+    <string name="widget_add_about">点一下就能写新任务</string>
 </resources>

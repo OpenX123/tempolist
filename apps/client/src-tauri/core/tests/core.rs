@@ -5,10 +5,10 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::SeqCst};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use tempolist_core::{CallError, Core, Host, Reminder};
+use tempolist_core::{complete_alone, CallError, Core, Host, Reminder};
 
 #[derive(Default)]
-struct Device { secrets: Mutex<HashMap<String, String>>, locked: AtomicBool, plans: Mutex<Vec<Vec<Reminder>>>, events: Mutex<Vec<Value>> }
+struct Device { secrets: Mutex<HashMap<String, String>>, locked: AtomicBool, plans: Mutex<Vec<Vec<Reminder>>>, widget: Mutex<Value>, events: Mutex<Vec<Value>> }
 struct Shared(Arc<Device>);
 impl Host for Shared {
     fn secret(&self, key: &str) -> Result<Option<String>, String> {
@@ -22,6 +22,7 @@ impl Host for Shared {
         Ok(())
     }
     fn schedule(&self, plan: &[Reminder]) { self.0.plans.lock().unwrap().push(plan.to_vec()) }
+    fn widget(&self, content: &dyn Fn() -> Option<Value>) { if let Some(v) = content() { *self.0.widget.lock().unwrap() = v } }
 }
 /// 用完即删的数据目录。
 struct Dir(PathBuf);
@@ -164,6 +165,76 @@ fn 计划跟随任务且没有变化时不重复交出() {
         edit(on);
         assert_eq!(app.plan(), names(&[("t", "新")]));
     }
+}
+#[test]
+fn 小组件内容跟随当前账号的未完成任务和时区() {
+    let app = App::new();
+    let shows = |what: &str, want: Value| app.wait(what, || {
+        let w = app.device.widget.lock().unwrap();
+        let titles: Vec<_> = w["tasks"].as_array().into_iter().flatten().map(|t| t["title"].clone()).collect();
+        json!([w["ws"], w["zone"], w["server"], w["cursor"], titles]) == want
+    });
+    app.login("a");
+    app.activate("a");
+    app.add("a", "t", json!({ "title": "周会" }));
+    shows("还没同步过，不给服务器地址", json!(["a", "UTC", null, null, ["周会"]]));
+    let items = json!([{ "entity": "task", "id": "u", "data": task(json!({ "title": "无日期", "due_date": null, "start_time": null, "remind_before": null })) },
+        { "entity": "task", "id": "v", "data": task(json!({ "status": "done" })) }, { "entity": "task", "id": "w", "data": task(json!({ "deleted_at": "2026-12-25T00:00:00.000Z" })) }]);
+    app.call("replace_snapshot", json!({ "ws": "a", "items": items, "version": 7 }));
+    shows("只含未完成的，包括还没上传的", json!(["a", "UTC", "https://example.com", 7, ["周会", "无日期"]]));
+    app.call("commit", json!({ "ws": "a", "id": "c", "mutations": [{ "entity": "task", "id": "t", "action": "update", "changes": { "status": "done" }, "base": {} }] }));
+    shows("完成后移除", json!(["a", "UTC", "https://example.com", 7, ["无日期"]]));
+    app.call("set_meta", json!({ "ws": "a", "key": "prefs", "value": { "timezone": "system" } }));
+    shows("使用系统时区", json!(["a", "system", "https://example.com", 7, ["无日期"]]));
+    app.call("save_workspace", json!({ "info": info("b", "local") }));
+    app.activate("b");
+    shows("本地工作区默认上海时区", json!(["b", "Asia/Shanghai", null, null, []]));
+    app.call("activate", json!({ "key": null }));
+    shows("没有账号时清空", json!([null, null, null, null, []]));
+    assert!(!app.device.widget.lock().unwrap().to_string().contains("秘密令牌"));
+}
+#[test]
+fn 应用没运行时小组件也能完成任务且不丢改动() {
+    let app = App::new();
+    app.login("a");
+    app.activate("a");
+    let (one, two) = ("6b1f7c5e-0000-4000-8000-000000000001", "6b1f7c5e-0000-4000-8000-000000000002");
+    app.add("a", one, json!({ "title": "唯一的提醒" }));
+    app.add("a", two, json!({ "title": "不提醒", "remind_before": null, "sort_order": 100.0 }));
+    let dir = app.dir.clone();
+    drop(app);
+    std::thread::sleep(Duration::from_millis(100));
+    let done = complete_alone(&dir.0, "a", one, &[]).unwrap();
+    assert_eq!(done["plan"], json!([]), "完成后不能再提醒");
+    assert_eq!(done["content"]["tasks"].as_array().unwrap().iter().map(|t| &t["title"]).collect::<Vec<_>>(), ["不提醒"]);
+    let unsent: Vec<Value> = done["unsent"].as_array().unwrap().iter().map(|s| serde_json::from_str(s.as_str().unwrap()).unwrap()).collect();
+    assert_eq!(unsent.len(), 3);
+    assert_eq!(unsent[2]["operations"][0]["mutations"][0]["changes"]["status"], "done");
+    // 重复点、任务已不在，都不再产生改动
+    for id in [one, "没有这项"] { assert_eq!(complete_alone(&dir.0, "a", id, &[]).unwrap()["unsent"].as_array().unwrap().len(), 3); }
+    // 应用再打开时以同样的操作编号上传，服务器只认一次
+    let app = App::open(dir);
+    let ids = |v: &[Value]| v.iter().map(|o| o["operation_id"].clone()).collect::<Vec<_>>();
+    let sent: Vec<Value> = unsent.iter().map(|u| u["operations"][0].clone()).collect();
+    app.call("open", json!({ "info": info("a", "account") }));
+    assert_eq!(ids(app.call("pending", json!({ "ws": "a" })).as_array().unwrap()), ids(&sent));
+}
+#[test]
+fn 小组件在后台取回的任务也能完成() {
+    let app = App::new();
+    app.login("a");
+    app.activate("a");
+    app.call("replace_snapshot", json!({ "ws": "a", "items": [], "version": 5 }));
+    let dir = app.dir.clone();
+    drop(app);
+    std::thread::sleep(Duration::from_millis(100));
+    let new = |id: &str| { let mut data = task(json!({ "title": id })); data["id"] = json!(id); data["version"] = json!(1); json!({ "entity": "task", "id": id, "data": data }) };
+    let page = |after: i64, id: &str| serde_json::from_value(json!({ "after": after, "cursor": after + 1, "changes": [new(id)] })).unwrap();
+    // 第一页数据库里已有，应跳过
+    let done = complete_alone(&dir.0, "a", "七", &[page(4, "旧"), page(5, "六"), page(6, "七")]).unwrap();
+    assert_eq!(done["unsent"].as_array().unwrap().len(), 1);
+    assert_eq!(done["content"]["cursor"], 7);
+    assert_eq!(done["content"]["tasks"].as_array().unwrap().iter().map(|t| &t["title"]).collect::<Vec<_>>(), ["六"]);
 }
 #[test]
 fn 重启后不等界面就交出计划() {

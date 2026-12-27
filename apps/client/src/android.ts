@@ -1,6 +1,6 @@
 import { closeTopLayer } from '@tempolist/workspace/ui'
 
-interface Bridge { insets(): string; dark(yes: boolean): void }
+interface Bridge { insets(): string; dark(yes: boolean): void; keyboard(): void }
 declare global {
   interface Window { tempolistAndroid?: Bridge; tempolistInsets?: () => void; tempolistBack?: () => boolean }
 }
@@ -19,6 +19,9 @@ export function connectAndroid(): void {
   window.tempolistInsets()
   new MutationObserver(() => native.dark(root.dataset.dark === 'yes')).observe(root, { attributeFilter: ['data-dark'] })
 }
+
+/** 从小组件进来时页面还没被点过，系统不会因为输入框获得焦点就弹出键盘，由原生层弹。 */
+export const keyboardOnFocus = () => document.addEventListener('focusin', () => window.tempolistAndroid?.keyboard(), { once: true })
 
 export const toBase64 = (bytes: Uint8Array) => new Promise<string>((done, fail) => {
   const reader = new FileReader()

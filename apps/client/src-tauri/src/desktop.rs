@@ -199,7 +199,7 @@ define_class!(
             let get = |key: &NSString| info.objectForKey(key).and_then(|v| v.downcast::<NSString>().ok()).map(|v| v.to_string());
             show(self.ivars());
             if let (Some(workspace), Some(task_id)) = (get(ns_string!("workspace")), get(ns_string!("task_id"))) {
-                crate::open_task(self.ivars(), OpenedTask { workspace, task_id });
+                crate::open_task(self.ivars(), OpenedTask { workspace, task_id: Some(task_id), priority: None });
             }
             done.call(());
         }

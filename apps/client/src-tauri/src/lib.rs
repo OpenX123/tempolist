@@ -25,9 +25,12 @@ pub struct NotifyStatus {
 #[derive(Clone, Serialize)]
 pub struct OpenedTask {
     pub workspace: String,
-    pub task_id: String,
+    /// 为空表示从小组件点了添加。
+    pub task_id: Option<String>,
+    /// 从四象限小组件添加时，那一格的优先级。
+    pub priority: Option<u8>,
 }
-/// 用户点过、界面还没取走的通知。
+/// 用户点过、界面还没取走的通知或小组件。
 #[derive(Default)]
 struct Opened(Mutex<Option<OpenedTask>>);
 
@@ -88,15 +91,24 @@ pub fn run() {
         .setup(|app| {
             let handle = app.handle().clone();
             let events = handle.clone();
+            #[cfg(target_os = "android")]
+            let mut live = platform::LIVE.lock().unwrap();
             let core = Core::open(
                 &handle.path().app_data_dir()?,
                 platform::host(&handle)?,
                 move |event| { let _ = events.emit("core", event); },
             );
             match core {
-                Ok(core) => { app.manage(Arc::new(core)); }
+                Ok(core) => {
+                    let core = Arc::new(core);
+                    #[cfg(target_os = "android")]
+                    { *live = Arc::downgrade(&core); }
+                    app.manage(core);
+                }
                 Err(e) => { app.manage(Broken(e.to_string())); }
             }
+            #[cfg(target_os = "android")]
+            drop(live);
             platform::setup(&handle)?;
             Ok(())
         })

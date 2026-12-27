@@ -17,7 +17,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 private const val CHANNEL = "reminders"
-private const val IMMUTABLE = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+const val IMMUTABLE = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
 
 /** 本机排程。计划存在私有配置中，重启等情况下不用打开界面就能重新安排。只在主线程调用。 */
 object Reminders {
@@ -113,10 +113,11 @@ object Reminders {
   }
 }
 
-/** 闹钟响起，以及重启、升级、改时间或时区、获得精确闹钟权限之后，都是同一件事：核对一遍。 */
+/** 闹钟响起，以及重启、升级、改时间或时区、获得精确闹钟权限、小组件换日，都是同一件事：核对一遍。 */
 class ReminderReceiver : BroadcastReceiver() {
   override fun onReceive(c: Context, intent: Intent) {
     Reminders.check(c)
+    Widgets.redraw(c)
     if (intent.action == Intent.ACTION_TIMEZONE_CHANGED) TempolistPlugin.send("replan")
   }
 }
