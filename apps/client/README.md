@@ -2,6 +2,12 @@
 
 Tauri 2 外壳。界面来自 `packages/workspace`，存储、同步和提醒计划在 `src-tauri/core`，平台能力在 `src-tauri/src`。
 
+## Windows x64 测试版
+
+Windows 10 或 11，需 WebView2。使用当前用户安装，在系统托盘菜单中可重新打开窗口或退出。令牌保存在 Windows 凭据管理器，关闭主窗口后继续运行，退出或休眠时不提醒。安装包没有 Authenticode 签名。
+
+在安装了 Visual Studio C++ 生成工具、Rust MSVC、Node.js 24 和 pnpm 的 Windows 上，仓库根目录执行 `pnpm install --frozen-lockfile`，然后在 `apps/client` 运行 `pnpm tauri build --bundles nsis --ci`。也可以手动触发 [Windows installer](../../.github/workflows/windows.yml)，成功后从该次运行下载 windows-x64 构建产物。
+
 ## macOS
 
 **准备**　macOS 12 或更高版本，Xcode 命令行工具，Node.js 与 pnpm，rustup。首次使用时安装两种架构：

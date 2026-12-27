@@ -10,7 +10,7 @@ cp "$apk" "$stage/tempolist.apk"
 cert=$("$tools/apksigner" verify --print-certs "$stage/tempolist.apk")
 grep -qx 'Signer #1 certificate SHA-256 digest: f6c274a00c0ecc289e0d2f31a606885add27d0ee8488b57ab53971aeed6188c2' <<< "$cert"
 "$tools/aapt" dump badging "$stage/tempolist.apk" > "$stage/badging"
-cp "$dir/site/"* "$stage/"
+cp "$dir/site/"* "$dir/render-download.py" "$stage/"
 src="$dir/../apps/client/src-tauri"
 cp "$src/icons/128x128.png" "$stage/logo.png"
 cp "$src"/gen/android/app/src/main/res/drawable-nodpi/widget_preview*.webp "$stage/"
@@ -26,10 +26,8 @@ if not m or "native-code: 'arm64-v8a'\n" not in b or "sdkVersion:'24'" not in b:
 sha=P('SHA256SUMS').read_text().split()[0]
 size=P('tempolist.apk').stat().st_size
 P('latest.json').write_text(json.dumps(dict(versionCode=int(m[1]),versionName=m[2],sha256=sha,bytes=size,url="https://todo.hk.artai.top/download/tempolist.apk"),indent=2))
-p=P('index.html')
-p.write_text(p.read_text().replace('@VERSION@',m[2]).replace('@SIZE@',f'{size/1e6:.1f}').replace('@SHA@',sha))
 PY
-COPYFILE_DISABLE=1 tar --format=ustar -cf - *.html *.png *.webp *.svg latest.json SHA256SUMS tempolist.apk | ssh "$RELEASE_HOST" '
+COPYFILE_DISABLE=1 tar --format=ustar -cf - render-download.py *.html *.png *.webp *.svg latest.json SHA256SUMS tempolist.apk | ssh "$RELEASE_HOST" '
 set -eu
 mkdir -p /opt/1panel/www/sites/tempolist/releases
 cd /opt/1panel/www/sites/tempolist
@@ -49,6 +47,10 @@ if new["versionCode"] <= old["versionCode"] and new["sha256"] != old["sha256"]:
     raise SystemExit("Refusing to publish a different APK without increasing versionCode")
 PY
 fi
+for file in download/tempolist-macos-* download/tempolist-windows-*; do
+  if test -f "$file"; then cp "$file" "$release/"; fi
+done
+(cd "$release" && python3 render-download.py && rm render-download.py)
 chmod 755 "$release"
 chmod 644 "$release"/*
 ln -s "$release" "$release.link"

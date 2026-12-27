@@ -103,3 +103,14 @@ RELEASE_HOST=user@host ./deploy/publish-android.sh /path/to/release.apk
 ```
 
 发布前递增 versionCode，并更新 versionName。脚本验证包名、签名证书和设备要求，生成官网、校验值及版本信息。服务器校验上传的 APK 后原子切换 download 软链接。旧目录保留在 releases 下，可切回。固定入口为 /download/、/download/tempolist.apk 和 /download/latest.json。客户端当前由用户手动下载安装更新。自行发行请更换签名指纹、域名、二维码及仓库链接。
+
+## 桌面版发布
+
+在已有 Android 下载页的服务器上使用同一个 RELEASE_HOST。安装包经校验后切换静态目录，桌面版清单位于 /download/desktop.json。Android 和桌面版分别更新时保留其他平台的文件。构建机只负责生成 Windows 安装包，用户下载走官网。
+
+```sh
+RELEASE_HOST=user@host ./deploy/publish-desktop.sh 0.1.0 /path/to/tempolist-windows-x64.exe
+RELEASE_HOST=user@host ./deploy/publish-desktop.sh 0.1.0 /path/to/*_aarch64.dmg /path/to/*_x64.dmg
+```
+
+参数中的版本号须与安装包匹配。发布前检查 Windows 工作流试装结果及文件哈希，Mac 用 hdiutil verify 并核对架构。未签名或未经公证的版本须在页面注明。

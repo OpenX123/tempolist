@@ -4,6 +4,10 @@
 
 [官网下载](https://todo.hk.artai.top/download/) · [Android APK 直链](https://todo.hk.artai.top/download/tempolist.apk) · [版本与 SHA-256](https://todo.hk.artai.top/download/latest.json)
 
+[Windows x64 测试版](https://todo.hk.artai.top/download/tempolist-windows-x64.exe) · [Mac Apple 芯片](https://todo.hk.artai.top/download/tempolist-macos-aarch64.dmg) · [Mac Intel](https://todo.hk.artai.top/download/tempolist-macos-x64.dmg) · [桌面版 SHA-256](https://todo.hk.artai.top/download/desktop.json)
+
+桌面版支持 Windows 10/11 x64、macOS 12 及以上。Windows 安装包未签名，Mac 安装包使用临时签名，未经 Apple 公证。详见[客户端说明](apps/client/README.md)。
+
 Android 7.0 及以上，支持 ARM64。安装后打开一次应用，长按桌面空白处即可添加任务列表、四象限、今日待办或快捷添加。更新时从原地址下载，覆盖安装即可。
 
 ## 部署
