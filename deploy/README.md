@@ -114,3 +114,13 @@ RELEASE_HOST=user@host ./deploy/publish-desktop.sh 0.1.0 /path/to/*_aarch64.dmg 
 ```
 
 参数中的版本号须与安装包匹配。发布前检查 Windows 工作流试装结果及文件哈希，Mac 用 hdiutil verify 并核对架构。未签名或未经公证的版本须在页面注明。
+
+## 应用内更新（从 0.1.1 开始）
+
+0.1.0 须手动覆盖安装一次。每次发布同时修改 apps/client/package.json、src-tauri/tauri.conf.json 和 src-tauri/Cargo.toml 的版本号，刷新 Cargo.lock。使用上面的发布脚本，更新文件也由同一个香港站点提供。发布机为 Mac，需要 pnpm、Xcode 命令行工具及原有私钥。
+
+- Windows 下载 CI 试装成功的 NSIS 产物，先与工作流日志的 SHA-256 核对。Mac 提供两份 DMG，脚本会挂载核对标识、架构和版本号，并打包 .app.tar.gz。
+- [签名脚本](sign-update.sh) 根据平台分别使用 ~/.tauri/tempolist-{windows-x64,macos-aarch64,macos-x64}.key 和对应的 .key.pub。公钥必须与客户端内置文件相同。使用 tauri signer sign --app-version 将版本绑定到签名，按架构生成 tempolist-平台.json。发布目录只含公开制品、签名与元数据。
+- Android 始终使用原发布证书。脚本固定签名指纹并更新 latest.json。客户端检查包名、版本、SHA-256、ABI 和安装证书，最终由系统确认。
+- 将密钥、Android 签名配置和密码离线加密备份，禁止提交仓库或上传下载站。更新签名不替代 Developer ID、公证或 Authenticode。更换更新公钥前须先用旧密钥发过渡版本。
+- 发布后核对官网、各平台清单、下载包版本和哈希，确认旧版可更新、新版不重复提示。回退服务器软链接只会停止推送该版本，已升级的用户需要更高版本号的修复包。

@@ -24,8 +24,8 @@ figure{margin:0;background:radial-gradient(ellipse at 90% 5%,#c9f2fa,transparent
 </div></div>
 <figure><div class="screen"><img id="shot" src="widget_preview.webp" alt="任务列表小组件"></div><figcaption class="tabs"><button aria-pressed="true" data-name="">任务列表</button><button aria-pressed="false" data-name="_quad">四象限</button><button aria-pressed="false" data-name="_today">今日待办</button></figcaption></figure></section>
 <h2>安装与使用</h2>
-<details><summary>Android 怎么安装或更新？</summary><p>用手机浏览器打开本页，下载 APK 后点开安装。如果微信内无法下载，请在右上角菜单选择“在浏览器打开”。更新时回到本页下载新版，直接覆盖安装。遇到签名冲突请先备份数据，避免卸载后丢失本地任务。</p></details>
-<details><summary>Windows 和 Mac 怎么安装？</summary><p>Windows 10 或 11 的 64 位电脑请选择 x64 测试版，运行 EXE 安装。系统可能显示“未知发布者”。Mac 请在“关于本机”查看芯片，M 系列选 Apple 芯片，Intel 选 Intel 版。需要 macOS 12 或更高版本，打开 DMG 后将应用拖入“应用程序”。两种桌面版均需手动下载更新。</p></details>
+<details><summary>Android 怎么安装或更新？</summary><p>用手机浏览器打开本页，下载 APK 后点开安装。如果微信内无法下载，请在右上角菜单选择“在浏览器打开”。0.1.0 需要先手动覆盖安装一次。从 0.1.1 起可在设置中检查更新，由系统确认安装。遇到签名冲突请先备份数据，避免卸载后丢失本地任务。</p></details>
+<details><summary>Windows 和 Mac 怎么安装？</summary><p>Windows 10 或 11 的 64 位电脑请选择 x64 测试版，运行 EXE 安装。系统可能显示“未知发布者”。Mac 请在“关于本机”查看芯片，M 系列选 Apple 芯片，Intel 选 Intel 版。需要 macOS 12 或更高版本，打开 DMG 后将应用拖入“应用程序”。从 0.1.1 起，应用每天检查更新，也可在设置中手动检查。0.1.0 用户需要先从本页下载安装一次。</p></details>
 <details><summary>怎么添加桌面小组件？</summary><p>先打开一次时序清单，再长按桌面空白处，进入小组件列表，找到“时序清单”并拖到桌面。小米手机可在“安卓小部件”中查找。列表和四象限各有两种尺寸，另有今日待办和快捷添加。</p></details>
 <details><summary>任务保存在哪里？</summary><p>默认使用本地工作区，任务保存在当前设备。需要跨设备同步时，可按 <a href="https://github.com/OpenX123/tempolist#部署">部署说明</a>搭建自己的服务器，再从应用中连接。</p></details>
 <details id="verify"><summary>如何核对安装包？</summary><p>Windows 在 PowerShell 中执行 <code>Get-FileHash 文件路径</code>，Mac 在终端执行 <code>shasum -a 256 文件路径</code>。对照<a href="desktop.json">桌面版版本与 SHA-256</a>，不一致请勿安装。<br>Android APK 的 SHA-256 校验值为<br><code>@SHA@</code><br><a href="latest.json">查看版本信息</a></p></details></main>

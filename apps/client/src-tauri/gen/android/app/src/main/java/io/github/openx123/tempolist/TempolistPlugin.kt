@@ -36,6 +36,7 @@ import app.tauri.plugin.Plugin
 import java.io.File
 import kotlin.concurrent.thread
 
+@InvokeArg class UpdateArgs { lateinit var version: String }
 @InvokeArg class ListenArgs { lateinit var channel: Channel }
 @InvokeArg class PlanArgs { lateinit var plan: String }
 @InvokeArg class WidgetArgs { lateinit var content: String }
@@ -200,6 +201,42 @@ class TempolistPlugin(private val activity: Activity) : Plugin(activity) {
       } catch (e: Exception) { invoke.reject("文件没有保存成功：${e.message}") }
     }
   }
+  @Command fun checkUpdate(invoke: Invoke) {
+    thread {
+      try {
+        val next = AndroidUpdate.latest()
+        invoke.resolve(JSObject().apply { if (next != null) put("version", next.version) })
+      } catch (e: Exception) { invoke.reject("无法检查更新") }
+    }
+  }
+  @Command fun installUpdate(invoke: Invoke) {
+    if (Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
+      try {
+        val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + context.packageName))
+        startActivityForResult(invoke, intent, "installationPermission")
+      } catch (e: Exception) { invoke.reject("请在系统设置中允许时序清单安装应用后重试") }
+    } else downloadUpdate(invoke)
+  }
+  @ActivityCallback fun installationPermission(invoke: Invoke, result: ActivityResult) {
+    if (Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
+      invoke.reject("未授予安装权限，已取消更新")
+    } else downloadUpdate(invoke)
+  }
+  private fun downloadUpdate(invoke: Invoke) {
+    val version = invoke.parseArgs(UpdateArgs::class.java).version
+    thread {
+      try {
+        val update = AndroidUpdate.latest()
+        check(update != null && update.version == version) { "版本已变化，请重新检查" }
+        val intent = update.prepare(context)
+        activity.runOnUiThread {
+          try { activity.startActivity(intent); invoke.resolve() }
+          catch (e: Exception) { invoke.reject("无法打开系统安装界面") }
+        }
+      } catch (e: Exception) { invoke.reject("更新失败：" + e.message) }
+    }
+  }
+
   @Command fun browse(invoke: Invoke) {
     try { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(invoke.parseArgs(UrlArgs::class.java).url))) } catch (e: ActivityNotFoundException) { return invoke.reject("没有可用的浏览器") }
     invoke.resolve()

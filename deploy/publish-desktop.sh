@@ -16,6 +16,7 @@ for file in "$@"; do
     *) echo "Unknown desktop package: $file" >&2; exit 1 ;;
   esac
   cp "$file" "$stage/$name"
+  "$dir/sign-update.sh" "$stage/$name" "$version"
   echo "$version" > "$stage/$name.version"
 done
 cd "$stage"
