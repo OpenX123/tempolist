@@ -1,0 +1,14 @@
+location = /download { return 301 /download/; }
+location ^~ /download/ {
+    root /www/sites/tempolist;
+    index index.html;
+    add_header Cache-Control "no-cache";
+    add_header X-Content-Type-Options nosniff;
+    location = /download/tempolist.apk {
+        types { application/vnd.android.package-archive apk; }
+        add_header Content-Disposition 'attachment; filename="tempolist.apk"';
+        add_header Cache-Control "no-store";
+        etag off;
+        if_modified_since off;
+    }
+}

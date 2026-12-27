@@ -2,6 +2,10 @@
 
 本地优先的任务清单。不注册就能用，需要多设备同步时再连接自己部署的服务器。
 
+[官网下载](https://todo.hk.artai.top/download/) · [Android APK 直链](https://todo.hk.artai.top/download/tempolist.apk) · [版本与 SHA-256](https://todo.hk.artai.top/download/latest.json)
+
+Android 7.0 及以上，支持 ARM64。安装后打开一次应用，长按桌面空白处即可添加任务列表、四象限、今日待办或快捷添加。更新时从原地址下载，覆盖安装即可。
+
 ## 部署
 
 需要 Docker 和一个域名。
@@ -35,3 +39,7 @@ pnpm dev                                                # 另开终端，在仓�
 | `pnpm build` | 构建用户端和管理后台，由服务端一并提供 |
 
 代码约定见[开发约定与接口契约](docs/03-技术方案/开发约定与接口契约.md)，产品行为见[功能规范](docs/04-功能规范/README.md)。
+
+## 许可证
+
+[MIT](LICENSE) © 2026 OpenX

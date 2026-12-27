@@ -91,3 +91,15 @@ PATH="$PWD/.venv/bin:$PATH" sh ../deploy/entrypoint.sh
 ```
 
 前面放一个 HTTPS 反向代理，关闭 `/api/v2/events` 的响应缓冲，并设置 `FORWARDED_ALLOW_IPS` 为代理地址。
+
+## 官网与 Android 发布
+
+官方站点使用独立静态目录。将 [download.nginx](download.nginx) 中的规则放进 HTTPS server 块，确保 OpenResty 能通过 /www 读取主机的 /opt/1panel/www。其他部署无需这一步。
+
+在已配置 Android SDK、JDK 和 SSH 的发布机执行以下命令，参数为正式签名的 ARM64 APK。
+
+```sh
+RELEASE_HOST=user@host ./deploy/publish-android.sh /path/to/release.apk
+```
+
+发布前递增 versionCode，并更新 versionName。脚本验证包名、签名证书和设备要求，生成官网、校验值及版本信息。服务器校验上传的 APK 后原子切换 download 软链接。旧目录保留在 releases 下，可切回。固定入口为 /download/、/download/tempolist.apk 和 /download/latest.json。客户端当前由用户手动下载安装更新。自行发行请更换签名指纹、域名、二维码及仓库链接。
