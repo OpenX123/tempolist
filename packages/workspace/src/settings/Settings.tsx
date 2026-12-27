@@ -1,3 +1,4 @@
+import { shell } from '../shell'
 import { DEFAULT_ZONE } from '@tempolist/domain'
 import { Suspense, lazy, useState } from 'react'
 import { openAccounts } from '../account'
@@ -40,6 +41,7 @@ function Settings() {
       {who?.role === 'admin' && (
         <a className="choice" href={`${info!.server_url}/admin`} target="_blank" rel="noreferrer"><Icon name="slidershorizontal" /><span>管理后台</span></a>
       )}
+      {shell?.updates && <Choice icon={<Icon name="monitor" />} onClick={shell.updates.check}>检查更新 · v{shell.updates.version}</Choice>}
       <Timezone />
       <h3>外观</h3>
       <div className="types">

@@ -42,7 +42,7 @@ pub fn plugins(builder: Builder<Wry>) -> Builder<Wry> {
 
 fn plugin(app: &AppHandle) -> PluginHandle<Wry> { app.state::<PluginHandle<Wry>>().inner().clone() }
 fn text(e: impl Display) -> String { e.to_string() }
-async fn call<T: DeserializeOwned>(app: &AppHandle, command: &str, args: Value) -> Result<T, String> {
+pub(super) async fn call<T: DeserializeOwned>(app: &AppHandle, command: &str, args: Value) -> Result<T, String> {
     plugin(app).run_mobile_plugin_async(command, args).await.map_err(text)
 }
 

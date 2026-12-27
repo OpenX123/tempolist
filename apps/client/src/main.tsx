@@ -1,3 +1,5 @@
+import { Updates, checkUpdates } from './Updates'
+import { version } from '../package.json'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { App } from '@tempolist/workspace'
@@ -11,6 +13,7 @@ import { connectAndroid, keyboardOnFocus, toBase64 } from './android'
 const android = /Android/.test(navigator.userAgent)
 const windows = /Windows/.test(navigator.userAgent)
 setShell({
+  updates: { version, check: checkUpdates },
   name: `时序清单 · ${android ? 'Android' : windows ? 'Windows' : 'macOS'}`,
   limits: android
     ? '已收到的提醒断网也会响。应用在后台或息屏时，其他设备的改动可能要等你回到应用才更新，期间仍按原来的时间提醒。'
@@ -32,4 +35,4 @@ setShell({
   },
 })
 connectAndroid()
-createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)
+createRoot(document.getElementById('root')!).render(<StrictMode><App /><Updates android={android} /></StrictMode>)

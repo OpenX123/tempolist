@@ -3,6 +3,7 @@
 #[cfg_attr(target_os = "macos", path = "desktop.rs")]
 #[cfg_attr(windows, path = "windows.rs")]
 mod platform;
+mod update;
 
 use serde::Serialize;
 use serde_json::Value;
@@ -87,7 +88,10 @@ async fn save_file(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result<b
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    platform::plugins(tauri::Builder::default())
+    let builder = tauri::Builder::default();
+    #[cfg(not(target_os = "android"))]
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    platform::plugins(builder)
         .manage(Opened::default())
         .setup(|app| {
             let handle = app.handle().clone();
@@ -113,7 +117,7 @@ pub fn run() {
             platform::setup(&handle)?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![call, take_opened_task, notify_status, request_notify, open_system_settings, save_file])
+        .invoke_handler(tauri::generate_handler![update::check_update, update::install_update, call, take_opened_task, notify_status, request_notify, open_system_settings, save_file])
         .build(tauri::generate_context!())
         .expect("应用启动失败")
         .run(platform::on_event);

@@ -1,0 +1,8 @@
+.tl-update { position:fixed; inset:0; z-index:2147483647; display:grid; place-items:center; padding:20px; background:#0e142855; color-scheme:light dark }
+.tl-update section { width:min(100%,380px); padding:24px; border-radius:18px; background:Canvas; color:CanvasText; box-shadow:0 18px 64px #10173524 }
+.tl-update h2 { font-size:19px; margin:0 0 6px }
+.tl-update small { opacity:.7 }
+.tl-update p { line-height:1.6; overflow-wrap:anywhere; font-size:15px; margin:16px 0 }
+.tl-update section div { display:flex; gap:8px; justify-content:flex-end }
+.tl-update button { border:0; border-radius:10px; padding:10px 16px; background:#8882; color:inherit }
+.tl-update button:last-child { background:#3857d9; color:white }

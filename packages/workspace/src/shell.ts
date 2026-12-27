@@ -11,6 +11,7 @@ export interface OpenedTask {
   priority: Priority | null // 从四象限小组件添加时，那一格的优先级
 }
 export interface Shell {
+  updates?: { version: string; check(): void }
   name: string // 登录设备列表中的名称
   limits: string // 这个平台上提醒做不到的事
   notifyStatus(): Promise<NotifyStatus>
