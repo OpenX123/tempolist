@@ -72,6 +72,7 @@ fn phase_of(e: &CallError) -> &'static str {
         _ if e.status == 401 => "expired",
         "disabled" => "disabled",
         "upgrade" => "upgrade",
+        "insecure_server" => "insecure_server",
         "secret" => "locked",
         _ => "offline",
     }

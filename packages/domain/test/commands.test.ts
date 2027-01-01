@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import fixtures from '../../../tests/contract/recurrence.json'
 import {
   addChecklistItem, applyLocal, checklistOf, completeTask, createSubtask, createTask, duplicateTask, each, emptyState, inScope,
-  localNow, mergeChanges, nextDue, purgeTask, reopenTask, restoreTask, setProgress, successorId, successorItemId, suggest,
+  localNow, mergeChanges, nextDue, purgeTask, reopenTask, restoreTask, setProgress, sortTasks, successorId, successorItemId, suggest,
   toInstant, trashTask, undo, updateChecklistItem, updateTask,
 } from '../src'
 import type { Mutation, Repeat, State, Task } from '../src'
@@ -183,4 +183,38 @@ it('按工作区时区划分自然日', () => {
   expect(localNow('America/New_York', at).day).toBe('2026-12-25')
   expect(toInstant('2026-12-26', '09:00', TZ).toISOString()).toBe('2026-12-26T01:00:00.000Z')
   expect(toInstant('2026-07-01', '09:00', 'America/New_York').toISOString()).toBe('2026-07-01T13:00:00.000Z')
+})
+
+describe('跨日排期', () => {
+  it('跨年、平移、撤销和重复生成均保留自然日跨度', () => {
+    const [s, t] = add(emptyState(), { title: '夜班', due_date: '2026-12-31', end_date: '2027-01-01', start_time: '22:00', end_time: '06:00', repeat: 'weekly' })
+    expect(inScope(s, t, 'tomorrow', '2026-12-31')).toBe(true)
+    expect(inScope(s, t, 'week', '2027-01-01')).toBe(true)
+    const move = updateTask(s, t.id, { due_date: '2028-02-28' })
+    const moved = run(s, move)
+    expect(moved.task[t.id].end_date).toBe('2028-02-29')
+    expect(run(moved, undo(s, moved, move)).task[t.id].end_date).toBe('2027-01-01')
+    expect(run(s, completeTask(s, t.id)).task[successorId(t.id)]).toMatchObject({ due_date: '2027-01-07', end_date: '2027-01-08' })
+    expect(() => updateTask(s, t.id, { end_date: null })).toThrow('结束时间')
+  })
+  it('旧任务可加上跨日范围，撤销和清除日期可回到单日', () => {
+    const [s, t] = add(emptyState(), { title: '年假', due_date: '2026-12-31' })
+    const change = updateTask(s, t.id, { end_date: '2027-01-03' })
+    const changed = run(s, change)
+    expect(change[0].base).toMatchObject({ end_date: null })
+    expect(run(changed, undo(s, changed, change)).task[t.id].end_date).toBeNull()
+    expect(run(changed, updateTask(changed, t.id, { due_date: null })).task[t.id].end_date).toBeNull()
+    expect(() => updateTask(s, t.id, { end_date: '2027-02-30' })).toThrow('结束日期')
+  })
+})
+
+it('日期排序先按天，同一天全天在前，无日期排末尾，手动顺序独立保留', () => {
+  const due_date = '2027-01-06'
+  const [a] = add(emptyState(), { title: '待安排', sort_order: 1 })
+  const [b] = add(a, { title: '评审', due_date, start_time: '10:00', sort_order: 2 })
+  const [c] = add(b, { title: '全天', due_date, sort_order: 3 })
+  const [d] = add(c, { title: '前一天', due_date: '2027-01-05', sort_order: 4 })
+  const tasks = Object.values(d.task)
+  expect(sortTasks(tasks, 'date').map(t => t.title)).toEqual(['前一天', '全天', '评审', '待安排'])
+  expect(sortTasks(tasks, 'default').map(t => t.title)).toEqual(['待安排', '评审', '全天', '前一天'])
 })

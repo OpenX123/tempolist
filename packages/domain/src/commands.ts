@@ -1,5 +1,5 @@
 // 用户意图 → 一组原子改动。所有界面入口都走这里，服务端 MCP 的对应实现是 server/app/tasks/rules.py。
-import { nextDue } from './dates'
+import { addDays, diffDays, nextDue } from './dates'
 import { newId, nowIso, successorId, successorItemId } from './ids'
 import { SCHEDULE, emptyState } from './types'
 import type {
@@ -32,7 +32,7 @@ export function create<K extends EntityType>(entity: K, data: Data<K>, id = newI
   return { entity, id, action: 'create', changes, ...(if_absent && { if_absent }) }
 }
 export function update<K extends EntityType>(entity: K, row: EntityMap[K], changes: Partial<Data<K>>, at = nowIso()): Mutation<K> {
-  const base = Object.fromEntries(Object.keys(changes).map((k) => [k, row[k as keyof typeof row]])) as Mutation<K>['base']
+  const base = Object.fromEntries(Object.keys(changes).map((k) => [k, k === 'end_date' ? (row as Task).end_date ?? null : row[k as keyof typeof row]])) as Mutation<K>['base']
   return { entity, id: row.id, action: 'update', base_version: row.version, changes: { ...changes, updated_at: at } as Mutation<K>['changes'], base }
 }
 export const remove = (entity: EntityType, row: { id: string; version: number }): Mutation =>
@@ -51,7 +51,9 @@ export const childrenOf = (s: State, taskId: string): Task[] => Object.values(s.
 
 /** 校验并补全一份排期。界面提交前调用同一函数，得到可直接展示的提示。 */
 export function checkSchedule(s: Schedule): Schedule {
-  if (s.end_time && !(s.start_time && s.end_time > s.start_time)) throw new RuleError('range', '请填写有效的起止时刻，结束时间应晚于开始时间')
+  if (s.end_date && (!s.due_date || s.end_date <= s.due_date || addDays(s.end_date, 0) !== s.end_date)) throw new RuleError('range', '结束日期应晚于开始日期')
+  if (s.end_date && s.start_time && !s.end_time) throw new RuleError('range', '跨日任务请填写结束时间')
+  if (s.end_time && !(s.start_time && (s.end_date || s.end_time > s.start_time))) throw new RuleError('range', '请填写有效的起止时刻，结束时间应晚于开始时间')
   if (s.start_time && !s.due_date) throw new RuleError('range', '有时刻的任务需要日期')
   if (!s.due_date) return { ...NO_SCHEDULE, timezone: s.timezone }
   return {
@@ -114,14 +116,21 @@ export function updateTask(s: State, id: string, patch: Partial<Omit<Data<'task'
     const before = Object.fromEntries(SCHEDULE.map((k) => [k, t[k]])) as unknown as Schedule
     const moved = 'due_date' in patch && patch.due_date !== t.due_date
     const merged = { ...before, ...patch } as Schedule
+    if (!merged.due_date) merged.end_date = null
+    else if (moved && t.due_date && t.end_date && !('end_date' in patch)) {
+      merged.end_date = addDays(merged.due_date, diffDays(t.end_date, t.due_date))
+    }
     if (!('repeat_anchor' in patch) && (moved || merged.repeat !== t.repeat)) merged.repeat_anchor = null
     Object.assign(next, checkSchedule(Object.fromEntries(SCHEDULE.map((k) => [k, merged[k]])) as unknown as Schedule))
+    if (t.end_date && !next.end_date) next.end_date = null
+    else if (!t.end_date && !next.end_date) delete next.end_date
     if (moved && t.due_date && next.due_date) next.reschedule_count = t.reschedule_count + 1
-    if (next.due_date !== t.due_date || next.start_time !== t.start_time || next.end_time !== t.end_time) {
-      out.push(history(id, 'rescheduled', { from: [t.due_date, t.start_time, t.end_time], to: [next.due_date, next.start_time, next.end_time] }, at))
+    if ((next.end_date ?? null) !== (t.end_date ?? null) || next.due_date !== t.due_date || next.start_time !== t.start_time || next.end_time !== t.end_time) {
+      const range = (r: Partial<Schedule>) => [r.due_date, r.start_time, r.end_time, ...(t.end_date || next.end_date ? [r.end_date ?? null] : [])]
+      out.push(history(id, 'rescheduled', { from: range(t), to: range(next) }, at))
     }
   }
-  return [update('task', t, next, at), ...out]
+  return [update('task', next.images && !t.images ? { ...t, images: [] } : t, next, at), ...out]
 }
 
 /** 完成一次。重复任务在同一操作内生成唯一的下一项。 */
@@ -133,9 +142,11 @@ export function completeTask(s: State, id: string): Mutation[] {
   const nextId = successorId(id)
   if (t.repeat && t.due_date && !s.task[nextId]) {
     const { id: _id, version: _v, created_at: _c, updated_at: _u, ...data } = t
+    const due = nextDue(t.due_date, t.repeat, t.repeat_anchor)
     out.push(create('task', {
       ...data, status: 'todo', progress: 0, completed_at: null, deleted_at: null, reschedule_count: 0,
-      due_date: nextDue(t.due_date, t.repeat, t.repeat_anchor), series_id: t.series_id ?? t.id, prev_id: t.id,
+      due_date: due, ...(t.end_date && { end_date: addDays(due, diffDays(t.end_date, t.due_date)) }),
+      series_id: t.series_id ?? t.id, prev_id: t.id,
     }, nextId, at, true))
     for (const c of checklistOf(s, id)) {
       out.push(create('checklist', { task_id: nextId, title: c.title, is_done: false, sort_order: c.sort_order }, successorItemId(nextId, c.id), at, true))
@@ -199,21 +210,21 @@ export function setProgress(s: State, id: string, progress: number): Mutation[] 
 
 /** 检查项的任何改动都会更新所属任务的 updated_at，后继是否被改动过据此判断。 */
 const touch = (t: Task, at: string): Mutation => update('task', t, {}, at)
-export function addChecklistItem(s: State, taskId: string, title: string): Mutation[] {
+export function addChecklistItem(s: State, taskId: string, title: string, reopen = true): Mutation[] {
   const t = get(s, taskId)
   if (!title.trim()) throw new RuleError('title', '请填写检查事项')
   const at = nowIso()
   const items = checklistOf(s, taskId)
   const item = create('checklist', { task_id: taskId, title: title.trim(), is_done: false, sort_order: (items.at(-1)?.sort_order ?? -1) + 1 }, newId(), at)
-  return [item, ...(t.status === 'done' ? reopenTask(s, taskId) : [touch(t, at)])]
+  return [item, ...(reopen && t.status === 'done' ? reopenTask(s, taskId) : [touch(t, at)])]
 }
-export function updateChecklistItem(s: State, itemId: string, patch: { title?: string; is_done?: boolean }): Mutation[] {
+export function updateChecklistItem(s: State, itemId: string, patch: { title?: string; is_done?: boolean }, linked = true): Mutation[] {
   const item = s.checklist[itemId]
   if (!item) throw new RuleError('missing', '检查事项不存在')
   const t = get(s, item.task_id)
   const at = nowIso()
   const m = update('checklist', item, patch, at)
-  if (patch.is_done === undefined) return [m, touch(t, at)]
+  if (!linked || patch.is_done === undefined) return [m, touch(t, at)]
   const rest = checklistOf(s, t.id).filter((c) => c.id !== itemId)
   if (patch.is_done && rest.every((c) => c.is_done) && t.status === 'todo') return [m, ...completeTask(s, t.id)]
   if (!patch.is_done && t.status === 'done') return [m, ...reopenTask(s, t.id)]
@@ -319,13 +330,15 @@ export function undo(before: State, now: State, mutations: Mutation[]): Mutation
     const cur = now[c.entity][c.id] as EntityMap[EntityType] | undefined
     if (c.entity === 'history') continue
     if (!old) {
-      if (cur && same({ ...cur, version: 0 }, { ...wanted[c.entity][c.id], version: 0 })) out.push(remove(c.entity, cur))
+      // 旧任务省略空图片列表，同步返回的空数组与之等价。
+      const defaults = c.entity === 'task' ? { images: [], end_date: null } : {}
+      if (cur && same({ ...defaults, ...cur, version: 0 }, { ...defaults, ...wanted[c.entity][c.id], version: 0 })) out.push(remove(c.entity, cur))
     } else if (c.deleted) {
       const { id, version: _v, created_at, updated_at: _u, ...data } = old
       if (!cur) out.push({ ...create(c.entity, data as never, id, at), changes: { ...data, created_at, updated_at: at } as never })
     } else if (cur) {
       const aim = c.data as unknown as Record<string, unknown>
-      const was = old as unknown as Record<string, unknown>
+      const was: Record<string, unknown> = c.entity === 'task' ? { images: [], end_date: null, ...old } : { ...old }
       const is = cur as unknown as Record<string, unknown>
       let keys = Object.keys(aim).filter((k) => !['id', 'version', 'updated_at', 'created_at'].includes(k) && !same(aim[k], was[k]))
       const sched = keys.filter((k) => (SCHEDULE as readonly string[]).includes(k))
@@ -333,6 +346,7 @@ export function undo(before: State, now: State, mutations: Mutation[]): Mutation
       if (sched.some((k) => drop.has(k))) sched.forEach((k) => drop.add(k))
       keys = keys.filter((k) => !drop.has(k))
       if (keys.some((k) => (SCHEDULE as readonly string[]).includes(k))) keys = [...new Set([...keys, ...(c.entity === 'task' ? SCHEDULE : [])])]
+      if (!was.end_date && !is.end_date) keys = keys.filter(k => k !== 'end_date')
       if (keys.length) out.push(update(c.entity, cur as never, Object.fromEntries(keys.map((k) => [k, was[k]])) as never, at))
     }
   }

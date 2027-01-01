@@ -1,5 +1,3 @@
-.sitePage{height:100dvh;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:14px;padding:24px 14px calc(24px + var(--safe-bottom));background:var(--fog)}
-.sitePage>.siteForm{flex:none;width:min(400px,100%);background:var(--bg);border-radius:13px;box-shadow:var(--shadow);padding:26px 24px}
 .siteForm h2{font-size:19px;margin-bottom:14px}
 .siteForm h3{font-size:14px;margin:20px 0 2px}
 .siteForm label{display:block;font-size:13px;color:var(--muted);margin-top:12px}
@@ -29,3 +27,19 @@ body:has(.authNotice) #app{height:calc(100dvh - 38px)}
 .device{justify-content:space-between;padding:4px 0}
 .settings.security h3{padding-inline:0}
 .device small{display:block;font-size:12px;color:var(--muted)}
+.authFrame .siteForm h2{font-size:30px;font-weight:650;color:var(--ink);line-height:1.32;margin:0 0 20px}
+.authFrame .siteForm label{color:var(--ink);font-weight:500;margin-block:14px}
+.authFrame .siteForm label :is(input:not([type=checkbox],[type=radio]),select){border-color:var(--rule);background-color:var(--bg);padding:11px 13px;border-radius:9px}
+.authFrame .siteNote{color:var(--quiet);margin-block:12px}
+.authFrame .siteSubmit{background:var(--ink);color:var(--white);border-radius:9px;min-height:45px;font-weight:580}
+.authFrame .siteForm .siteLinks button,.authFrame .siteLink,.authFrame .siteBack{color:var(--quiet)}
+.authFrame .siteError{color:var(--red);margin-block:10px}
+.authFrame .e-origin span{overflow-wrap:anywhere}
+.authFrame .e-origin button{flex:none}
+.authFrame .siteBack:hover,.authFrame .siteLink:hover{color:var(--ink);text-decoration:underline}
+.authFrame .consent .aiChoices{border-radius:10px;border:1px solid var(--rule);padding:4px 14px}
+.authFrame .consent .aiChoices label+label{border-top:1px solid var(--line);padding-top:14px}
+.authFrame .plainForm{width:100%;padding:0;overflow-wrap:anywhere}
+.authFrame .siteForm.consent h2{overflow-wrap:anywhere}
+.authFrame :is(.consent,.plainForm)>.siteSubmit,.authFrame :is(.consent,.plainForm)>.siteSecond{width:calc(50% - 6px);height:45px;vertical-align:middle;margin-top:18px}
+.authFrame :is(.consent,.plainForm)>.siteSecond{margin-left:12px;border:1px solid var(--rule);border-radius:9px;background:var(--bg)}

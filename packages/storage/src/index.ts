@@ -12,7 +12,7 @@ export interface WorkspaceInfo {
   site_name: string | null
   user: { id: string; email: string; name: string; role: string } | null
   token: string | null
-  auth: 'ok' | 'expired' | 'disabled'
+  auth: 'ok' | 'expired' | 'disabled' | 'locked'
   migrated_to: string | null // 本地工作区已迁入某账号后不再作为日常编辑入口
 }
 
@@ -64,5 +64,5 @@ export interface SyncRepo extends Repo {
 }
 
 export { accountKey } from './info'
-export * from './registry'
-export { openRepo } from './repo'
+export { listWorkspaces, saveWorkspace, setActiveKey, getActiveKey, deviceId, createLocalWorkspace, setAuth, saveTimezone } from './registry'
+export { openRepo, logoutWorkspace } from './repo'

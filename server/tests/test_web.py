@@ -25,7 +25,12 @@ async def test_pages_and_fallback(http):
         assert r.headers["content-type"].startswith("text/html")
         csp = {d.split()[0]: d.split()[1:] for d in r.headers["content-security-policy"].split("; ")}
         assert csp["script-src"] == ["'self'"] and csp["frame-ancestors"] == ["'none'"]
-        assert {"https:", "http:"} <= set(csp["connect-src"])
+        assert csp["script-src-attr"] == ["'none'"] and csp["base-uri"] == ["'none'"]
+        if title == "admin":
+            assert csp["connect-src"] == ["'self'"]
+        else:
+            assert "https:" in csp["connect-src"] and "http:" not in csp["connect-src"]
+            assert "http://127.0.0.1:*" in csp["connect-src"]
     assert (await http.head("/")).status_code == 200
 
 

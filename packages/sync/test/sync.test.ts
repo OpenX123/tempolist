@@ -402,6 +402,7 @@ describe('身份与工作区', () => {
     expect(other.titles()).toEqual([])
     const again = await server.call<Login>('login', { email: a.info.user!.email, device_id: newId() })
     a.info = { ...a.info, token: again.token, auth: 'ok' }
+    await saveWorkspace(a.info)
     await a.open()
     a.connect()
     await a.settled()

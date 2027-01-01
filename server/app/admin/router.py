@@ -6,12 +6,14 @@ from contextlib import asynccontextmanager
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query, Request, Response
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StringConstraints, field_validator
 from sqlalchemy import case, func, or_, select, update
 from sqlalchemy.orm import aliased
 
 from ..auth import service as auth
+from ..auth.notifications import Alerts, Notices
 from ..auth.router import Name
+from ..core.config import secure_origin
 from ..core.security import Identity, admin, fail
 from ..core.site import TOOLS_READ, TOOLS_WRITE, get_site, set_site
 from ..core.util import now_iso
@@ -26,11 +28,16 @@ ROLE_NAMES = {"admin": "超级管理员", "standard": "标准用户", "readonly"
 LIMIT_NAMES = {"write": "读写", "read": "只读", "off": "关闭"}
 WRITERS = [r for r, limit in CEILING.items() if limit == "write"]
 TOOLS = TOOLS_READ + TOOLS_WRITE
-POLICY = ("site_name", "registration", "default_role", "mcp_enabled", "access_token_ttl", "rate_limit", "allowed_tools")
+POLICY = ("login_origin", "site_name", "registration", "default_role", "mcp_enabled", "access_token_ttl", "rate_limit", "allowed_tools")
 
 
 class Body(BaseModel):
     model_config = ConfigDict(extra="forbid")
+
+
+def require_confirmation(session: Session):
+    if not session.admin_confirmed_until or session.admin_confirmed_until <= now_iso():
+        fail(403, "admin_reauth", "请再次验证管理员密码")
 
 
 @asynccontextmanager
@@ -41,6 +48,11 @@ async def change(request: Request, me: Identity):
         admins = (await s.scalars(select(User.id).where(User.role == "admin").order_by(User.id).with_for_update())).all()
         if me.user.id not in admins:
             fail(403, "forbidden", "需要管理员权限")
+        session = await s.get(Session, me.session.id, with_for_update=True)
+        now = now_iso()
+        if not session or session.revoked_at or session.expires_at <= now or not session.admin_verified_at:
+            fail(403, "forbidden", "请重新登录管理后台")
+        require_confirmation(session)
         yield s
 
 
@@ -120,7 +132,8 @@ async def users(request: Request, f: Users, page: Page):
 
 
 @router.get("/users/export")
-async def export_users(request: Request, f: Users):
+async def export_users(request: Request, f: Users, me: Identity = Depends(admin)):
+    require_confirmation(me.session)
     async with request.app.state.db.read() as s:
         rows = (await s.scalars(user_query(f))).all()
     out = io.StringIO()
@@ -143,7 +156,7 @@ class RolesChange(RoleChange):
     ids: list[str] = Field(min_length=1, max_length=500)
 
 
-async def change_roles(request: Request, me: Identity, ids: set[str], role: str) -> list[User]:
+async def change_roles(request: Request, me: Identity, ids: set[str], role: str, notices: Notices) -> list[User]:
     """返回实际改变的用户。含本人或含不存在的账号时整批拒绝。"""
     if me.user.id in ids:
         fail(409, "self_forbidden", "不能修改自己的角色，请由另一位管理员操作")
@@ -152,14 +165,19 @@ async def change_roles(request: Request, me: Identity, ids: set[str], role: str)
         if len(found) != len(ids):
             fail(404, "not_found", "用户不存在，未做任何修改")
         changed = [u for u in found if u.role != role]
+        affected = [u for u in changed if role == "admin" or u.role == "admin"]
         for u in changed:
             audit(s, me, "user.role", u.id, u.email, {"role": u.role}, {"role": role})
+            if u.role == "admin":
+                u.admin_factor_id, u.admin_otp_counter = None, None
+                await s.execute(update(Session).where(Session.user_id == u.id, Session.admin_verified_at.is_not(None),
+                                                       Session.revoked_at.is_(None)).values(revoked_at=now_iso()))
             u.role = role
+        await notices.admin_change(s, affected, "admin_granted" if role == "admin" else "admin_revoked")
         woken = []
         if role == "disabled":
             targets = [u.id for u in changed]
-            await s.execute(update(Session).where(Session.user_id.in_(targets), Session.revoked_at.is_(None))
-                            .values(revoked_at=now_iso()))
+            await auth.revoke_access(s, targets)
             woken = (await s.scalars(select(Workspace.id).where(Workspace.user_id.in_(targets)))).all()
     for workspace_id in woken:
         await announce(request.app.state.db, request.app.state.hub, workspace_id)
@@ -167,8 +185,8 @@ async def change_roles(request: Request, me: Identity, ids: set[str], role: str)
 
 
 @router.post("/users/roles")
-async def set_roles(body: RolesChange, request: Request, me: Identity = Depends(admin)):
-    return {"changed": len(await change_roles(request, me, set(body.ids), body.role))}
+async def set_roles(body: RolesChange, request: Request, notices: Alerts, me: Identity = Depends(admin)):
+    return {"changed": len(await change_roles(request, me, set(body.ids), body.role, notices))}
 
 
 @router.get("/users/{id}")
@@ -192,8 +210,8 @@ async def user_detail(id: str, request: Request):
 
 
 @router.patch("/users/{id}")
-async def set_role(id: str, body: RoleChange, request: Request, me: Identity = Depends(admin)):
-    await change_roles(request, me, {id}, body.role)
+async def set_role(id: str, body: RoleChange, request: Request, notices: Alerts, me: Identity = Depends(admin)):
+    await change_roles(request, me, {id}, body.role, notices)
     async with request.app.state.db.read() as s:
         return user_row(await s.get(User, id))
 
@@ -201,7 +219,7 @@ async def set_role(id: str, body: RoleChange, request: Request, me: Identity = D
 @router.post("/users/{id}/reset")
 async def reset_password(id: str, request: Request, me: Identity = Depends(admin)):
     async with change(request, me) as s:
-        user = await s.get(User, id)
+        user = await s.get(User, id, with_for_update=True)
         if not user:
             fail(404, "not_found", "用户不存在")
         code = await auth.create_reset(s, user, "admin")
@@ -269,6 +287,14 @@ async def revoke_invite(id: str, request: Request, me: Identity = Depends(admin)
 
 
 class SettingsChange(Body):
+    login_origin: str = Field(None, max_length=512)
+
+    @field_validator("login_origin")
+    @classmethod
+    def validate_login_origin(cls, value: str) -> str:
+        # 空值恢复客户端原始站点。只允许站点根地址，不允许凭据、路径或跳转参数。
+        return secure_origin(value) if value else ""
+
     site_name: Name = None
     registration: Literal["closed", "invite", "open"] = None
     default_role: Literal["standard", "readonly", "web", "disabled"] = None

@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { ButtonHTMLAttributes, FormEvent, ReactNode } from 'react'
 import { useGet } from './api'
 import { icons } from './icons'
+import { time } from './labels'
 
 type IconName = keyof typeof icons
 
@@ -11,13 +12,24 @@ export function Icon({ name, size = 15 }: { name: IconName; size?: number }) {
       strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: icons[name] }} />
   )
 }
-export function Btn({ icon, children, className = 'btn', ...rest }: { icon?: IconName } & ButtonHTMLAttributes<HTMLButtonElement>) {
+export function Btn({ icon, children, className = 'ad-btn', ...rest }: { icon?: IconName } & ButtonHTMLAttributes<HTMLButtonElement>) {
   return <button type="button" className={className} {...rest}>{icon && <Icon name={icon} />}{children}</button>
 }
 export function IconBtn({ icon, label, className = 'round', size = 15, ...rest }:
   { icon: IconName; label: string; size?: number } & ButtonHTMLAttributes<HTMLButtonElement>) {
   return <button type="button" className={className} title={label} aria-label={label} {...rest}><Icon name={icon} size={size} /></button>
 }
+/** 表格按站点时区显示相对日期，悬停可查看完整时间。 */
+export function RecentTime({ value, clock = false }: { value: string; clock?: boolean }) {
+  const full = time(value)
+  const day = full.slice(0, 10)
+  const today = time(new Date().toISOString()).slice(0, 10)
+  const diff = (Date.parse(today) - Date.parse(day)) / 86400000
+  const label = diff === 0 && clock ? full.slice(11)
+    : diff === 0 || diff === 1 ? (diff ? '昨天 ' : '今天 ') + full.slice(11, 16) : full.slice(0, 16)
+  return <time dateTime={value} title={full}>{label}</time>
+}
+
 export const Tag = ({ children, tone = '' }: { children: ReactNode; tone?: '' | 'ok' | 'bad' | 'mute' }) => <span className={`tag ${tone}`}>{children}</span>
 export const Options = ({ map }: { map: Record<string, string> }) => Object.entries(map).map(([k, t]) => <option key={k} value={k}>{t}</option>)
 
@@ -77,7 +89,7 @@ export function Modal({ title, children, onClose, onSubmit }:
         {error && <p role="alert" className="error">{error}</p>}
         <footer>
           <Btn onClick={onClose}>{onSubmit ? '取消' : '完成'}</Btn>
-          {onSubmit && <button className="btn blue" disabled={busy}>确定</button>}
+          {onSubmit && <button className="ad-btn ad-primary" disabled={busy}>确定</button>}
         </footer>
       </form>
     </dialog>
@@ -166,28 +178,28 @@ export function ListPage<T extends { id: string | number }>({ path, fields, init
 
   const list = (
     <div className="list">
-      {note}
       {open && (
-        <form className="query" onSubmit={(e) => { e.preventDefault(); setFilters(draft) }}>
+        <form className="query ad-filter" onSubmit={(e) => { e.preventDefault(); setFilters(draft) }}>
           {fields.map((f) => (
-            <label key={f.name}>{f.label}
+            <label key={f.name}>{!f.options && <Icon name="search" size={16} />}
               {f.options
-                ? <select value={draft[f.name] ?? ''} onChange={(e) => setDraft({ ...draft, [f.name]: e.target.value })}><option value="">全部</option><Options map={f.options} /></select>
-                : <input value={draft[f.name] ?? ''} placeholder={f.placeholder} onChange={(e) => setDraft({ ...draft, [f.name]: e.target.value })} />}
+                ? <select aria-label={f.label} value={draft[f.name] ?? ''} onChange={(e) => setDraft({ ...draft, [f.name]: e.target.value })}><option value="">全部{f.label.replace('用户角色', '角色')}</option><Options map={f.options} /></select>
+                : <input type="search" aria-label={f.label} value={draft[f.name] ?? ''} placeholder={f.placeholder} onChange={(e) => setDraft({ ...draft, [f.name]: e.target.value })} />}
             </label>
           ))}
-          <div className="acts"><button className="btn blue"><Icon name="listfilter" />查询</button><Btn icon="rotateccw" onClick={() => setFilters({})}>重置</Btn></div>
+          <div className="acts"><button className="ad-btn ad-primary">查询</button><Btn icon="rotateccw" onClick={() => setFilters({})}>重置</Btn></div>
         </form>
       )}
+      {error && <p role="alert" className="error">{error}　<Btn className="ad-btn ad-link" onClick={reload}>重新加载</Btn></p>}
+      <Table columns={[...pick, ...columns(ctx)]} rows={rows} empty={data ? undefined : error ? '未能读取' : '正在加载…'} />
       <div className="bar">
         {bar?.(ctx)}<div className="grow" />
         <IconBtn icon="listfilter" label="显示或隐藏筛选" aria-expanded={open} onClick={() => setOpen(!open)} />
         <IconBtn icon="refreshcw" label="刷新" onClick={reload} />
       </div>
-      {error && <p role="alert" className="error">{error}　<Btn className="link" onClick={reload}>重新加载</Btn></p>}
-      <Table columns={[...pick, ...columns(ctx)]} rows={rows} empty={data ? undefined : error ? '未能读取' : '正在加载…'} />
-      <Pager total={ctx.total} page={page} size={size} onPage={setPage} onSize={(n) => { setSize(n); setPage(1) }} />
+      {note}
+      {ctx.total > 10 && <Pager total={ctx.total} page={page} size={size} onPage={setPage} onSize={(n) => { setSize(n); setPage(1) }} />}
     </div>
   )
-  return aside ? <div className="layout">{aside(ctx)}{list}</div> : list
+  return aside ? <>{list}<details className="roles"><summary>按角色筛选</summary>{aside(ctx)}</details></> : list
 }

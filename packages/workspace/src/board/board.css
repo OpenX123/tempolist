@@ -2,3 +2,21 @@
 .kanHead{box-sizing:content-box;min-height:32px}
 /* 任务很多时跳过视口外卡片的排版和绘制。 */
 .kan .swipe{content-visibility:auto;contain-intrinsic-size:auto 62px}
+#app .board{gap:16px;align-items:stretch;padding:19px clamp(18px,3.8%,52px) 38px;scroll-snap-type:x proximity}
+#app .board .kan{flex:1 0 min(260px,89%);max-width:360px;display:flex;flex-direction:column;gap:8px;scroll-snap-align:start;border-radius:7px;min-height:100%;height:fit-content;background:none;padding:0;overflow:visible}
+#app .board .kan .swipe{border:0;margin:0;box-shadow:none}
+#app .kanHead{font-size:13px;font-weight:400;gap:8px;min-height:32px;color:var(--muted);padding:0}
+#app .kanHead b{font-weight:600;color:var(--fg)}
+#app .kan .taskrow.card{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 7px;border:1px solid var(--line);box-shadow:0 1px 3px #00000008;border-radius:8px;padding:11px;margin:0;background:var(--surface);font-size:14px}
+#app .kan .card:hover{background:var(--hover)}
+#app .kan .card .rowtitle .thin{white-space:normal;overflow-wrap:anywhere}
+#app .kan .card .rowright{grid-column:2;display:flex;flex-wrap:wrap;max-width:100%;gap:3px 8px}
+#app .kanAdd{font-size:13px;color:var(--muted);padding:7px 9px;border-radius:5px}
+#app .tl{padding:0 clamp(18px,3.8%,52px) 32px}
+#app .tlnav{height:56px;gap:7px;font-size:13px}
+#app .tlGrid{grid-template-columns:minmax(156px,2fr) repeat(7,minmax(62px,1fr));min-width:590px;border-top:1px solid var(--line);border-left:1px solid var(--line)}
+#app .tlGrid>div{border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:10px 4px;display:block;font-size:12px;color:var(--muted);min-height:43px}
+#app .tlGrid .tlLabel{color:var(--fg);padding-left:10px;font-size:13px}
+#app .tlGrid .weekendTL:not(:hover){background:var(--bg)}
+#app .tlGrid b{display:block;height:auto;line-height:1.45;padding:3px;border-radius:4px;font-weight:550;background:color-mix(in srgb,var(--bar,var(--accent)) 17%,var(--bg));color:color-mix(in srgb,var(--bar,var(--accent)) 68%,var(--fg))}
+#app .tlGrid .todayTL{background:color-mix(in srgb,var(--accent) 5%,var(--bg))}

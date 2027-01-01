@@ -11,6 +11,7 @@ DEFAULTS = {
     "instance_id": None,
     "setup_code_hash": None,
     "setup_done": False,
+    "login_origin": "",
     "site_name": "时序清单",
     "registration": "invite",  # closed | invite | open
     "default_role": "standard",

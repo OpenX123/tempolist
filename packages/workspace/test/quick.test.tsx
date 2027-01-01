@@ -16,6 +16,7 @@ const { openDatePicker } = await import('../src/quick/DatePicker')
 const { dateLabel, lunarDay, scheduleLabel } = await import('../src/quick/format')
 const { PanelHost, ToastHost } = await import('../src/ui')
 const { memoryRepo } = await import('../src/dev')
+const { setShell } = await import('../src/shell')
 const { activate, deactivate, run, useApp } = await import('../src/store')
 
 const tz = 'Asia/Shanghai'
@@ -45,7 +46,7 @@ beforeEach(() => {
   state = emptyState()
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-25T08:00:00Z') })
 })
-afterEach(() => { cleanup(); deactivate(); vi.useRealTimers() })
+afterEach(() => { cleanup(); deactivate(); setShell(null); vi.unstubAllGlobals(); vi.useRealTimers() })
 
 describe('桌面单行录入', () => {
   test('ADD-01 六个样本从收集箱提交后落盘字段正确', async () => {
@@ -351,6 +352,41 @@ describe('日期面板', () => {
     expect(picker().getByLabelText<HTMLInputElement>('开始时间').value).toBe('14:00')
   })
 
+  test('手机选择提醒时才显示授权入口，授权后仍可完成原来的编辑', async () => {
+    phone.on = true
+    const requestPermission = vi.fn(async () => 'granted')
+    vi.stubGlobal('Notification', { permission: 'default', requestPermission })
+    const id = task({ title: '查验提醒', due_date: today })
+    await open('today')
+    edit(id)
+    expect(screen.queryByText('开启浏览器通知')).toBeNull()
+    setTime('开始时间', '08:30')
+    expect(requestPermission).not.toHaveBeenCalled()
+    await user.click(button('开启浏览器通知'))
+    expect(requestPermission).toHaveBeenCalledOnce()
+    expect(screen.queryByText('开启浏览器通知')).toBeNull()
+    await user.click(picker().getByRole('button', { name: '确定' }))
+    expect(useApp.getState().state.task[id]).toMatchObject({ start_time: '08:30', remind_before: 0 })
+  })
+
+  test('安装版提醒被拒绝时提供设置入口，返回后刷新精确提醒状态', async () => {
+    phone.on = true
+    const settings = vi.fn(async () => {})
+    const read = vi.fn().mockResolvedValue({ permission: 'denied', exact: false })
+    setShell({ name: '测试机', limits: '', notifyStatus: read, requestNotify: vi.fn(), openSystemSettings: settings, saveFile: vi.fn(), onOpenTask: vi.fn() })
+    const id = task(full)
+    await open('today')
+    await act(async () => { edit(id) })
+    await user.click(button('打开系统通知设置'))
+    expect(settings).toHaveBeenCalledWith('notify')
+    await user.click(button('允许精确提醒'))
+    expect(settings).toHaveBeenCalledWith('exact')
+    read.mockResolvedValue({ permission: 'granted', exact: true })
+    await act(async () => { window.dispatchEvent(new Event('focus')) })
+    expect(screen.queryByLabelText('通知权限')).toBeNull()
+    expect(picker().getByLabelText<HTMLInputElement>('开始时间').value).toBe('09:00')
+  })
+
   test('手机月历显示农历', async () => {
     phone.on = true
     const id = task({ title: '评审', due_date: today })
@@ -365,5 +401,25 @@ test('日期文字', () => {
   expect([-2, -1, 0, 1, 2, 9].map((n) => dateLabel(addDays(today, n), today))).toEqual(['12月23日', '昨天', '今天', '明天', '12月27日', '2027年1月3日'])
   expect(dateLabel(null, today)).toBe('无日期')
   expect(scheduleLabel({ due_date: today, start_time: '15:00', end_time: '16:00' }, today)).toBe('今天 15:00 - 16:00')
-  expect([lunarDay('2026-12-18'), lunarDay('2027-02-06'), lunarDay('2025-07-25')]).toEqual(['初十', '三十', '闰六月'])
+  expect([lunarDay('2026-12-18'), lunarDay('2027-02-06'), lunarDay('2025-07-25')]).toEqual(['初十', '正月', '闰六月'])
+})
+
+test('桌面新建跨年时间段，保存提醒与重复，改期保持跨度', async () => {
+  const repo = await open('today')
+  act(() => openQuickAdd({ due_date: '2026-12-31' }))
+  await user.type(title(), '跨年值班')
+  const change = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
+  change('结束日期', '2027-01-01')
+  change('开始时间', '23:00')
+  change('结束时间', '01:30')
+  change('重复', 'weekly')
+  change('提醒', '10')
+  change('开始日期', '2027-01-01')
+  expect(screen.getByLabelText<HTMLInputElement>('结束日期').value).toBe('2027-01-02')
+  await user.click(button('保存'))
+  await waitFor(() => expect(saved(repo)).toHaveLength(1))
+  expect(saved(repo)[0]).toMatchObject({
+    due_date: '2027-01-01', end_date: '2027-01-02', start_time: '23:00', end_time: '01:30',
+    repeat: 'weekly', remind_before: 10,
+  })
 })

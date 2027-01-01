@@ -17,7 +17,7 @@ from ..core.site import TOOLS_WRITE
 from ..core.util import canonical, digest
 from ..models import ChecklistItem, Receipt, Tag, Task, TaskList, Workspace
 from ..sync.schema import SCHEDULE, Clock, Day, Id, Name, Operation, Repeat
-from ..sync.service import Tx, apply, to_dict, write_lock
+from ..sync.service import Tx, apply, shifted_end, to_dict, write_lock
 from ..tasks import rules
 from ..tasks.rules import refuse
 
@@ -72,8 +72,9 @@ Title = Annotated[str, Field(max_length=500)]
 Text = Annotated[str, Field(max_length=50_000)]
 ListId = Annotated[Id | None, Field(description="清单 ID，null 为收集箱")]
 DueDate = Annotated[Day | None, Field(description="YYYY-MM-DD，工作区时区的自然日，null 为无日期")]
+EndDate = Annotated[Day | None, Field(description="跨日任务的结束日期，YYYY-MM-DD，含末日，必须晚于开始日期。null 表示同日")]
 Start = Annotated[Clock | None, Field(description="HH:MM，需要同时有日期")]
-End = Annotated[Clock | None, Field(description="HH:MM，晚于开始时刻")]
+End = Annotated[Clock | None, Field(description="HH:MM，跨日时段必填，同日需晚于开始时刻")]
 RemindBefore = Annotated[int | None, Field(ge=0, le=10_080, strict=True, description="提前多少分钟提醒，用于有开始时刻的任务")]
 RemindTime = Annotated[Clock | None, Field(description="HH:MM，用于没有时刻的全天任务")]
 
@@ -82,7 +83,7 @@ RemindTime = Annotated[Clock | None, Field(description="HH:MM，用于没有时�
 
 
 def brief(t: Task) -> dict:
-    keys = ("id", "title", "status", "priority", "due_date", "start_time", "end_time", "repeat", "list_id", "parent_id",
+    keys = ("id", "title", "status", "priority", "due_date", "end_date", "start_time", "end_time", "repeat", "list_id", "parent_id",
             "tag_ids", "is_example")
     return {k: getattr(t, k) for k in keys} | {"trashed": bool(t.deleted_at)}
 
@@ -126,8 +127,8 @@ class ListTasks(Paged):
     list_id: Id | Literal["inbox"] = Field(default=None, description="清单 ID，inbox 为收集箱")
     tag_id: Id = None
     priority: Priority = None
-    due_from: Day = Field(default=None, description="截止日期不早于，YYYY-MM-DD")
-    due_to: Day = Field(default=None, description="截止日期不晚于，YYYY-MM-DD")
+    due_from: Day = Field(default=None, description="任务结束日不早于，YYYY-MM-DD")
+    due_to: Day = Field(default=None, description="任务开始日不晚于，YYYY-MM-DD")
     include_examples: bool = Field(default=False, description="是否包含示例任务")
 
 
@@ -142,7 +143,7 @@ async def list_tasks(c: Context, a: ListTasks) -> dict:
     if a.priority is not None:
         where.append(Task.priority == a.priority)
     if a.due_from:
-        where.append(Task.due_date >= a.due_from)
+        where.append(func.coalesce(Task.end_date, Task.due_date) >= a.due_from)
     if a.due_to:
         where.append(Task.due_date <= a.due_to)
     async with c.db.read() as s:
@@ -183,7 +184,8 @@ class CalendarTasks(Paged):
 async def calendar_tasks(c: Context, a: CalendarTasks) -> dict:
     if a.date_to < a.date_from:
         refuse("range", "结束日期不能早于起始日期")
-    where = [Task.workspace_id == c.workspace.id, Task.deleted_at.is_(None), Task.due_date.between(a.date_from, a.date_to)]
+    where = [Task.workspace_id == c.workspace.id, Task.deleted_at.is_(None),
+             Task.due_date <= a.date_to, func.coalesce(Task.end_date, Task.due_date) >= a.date_from]
     async with c.db.read() as s:
         return await _page(s, where, a.limit, a.offset)
 
@@ -235,6 +237,7 @@ class CreateTask(Args):
     parent_id: Id | None = Field(default=None, description="上级任务 ID，仅创建子任务时传")
     priority: Priority = 0
     due_date: DueDate = None
+    end_date: EndDate = None
     start_time: Start = None
     end_time: End = None
     remind_before: RemindBefore = None
@@ -249,6 +252,9 @@ class CreateTask(Args):
 @tool("新建任务", "创建一条任务。用户没有明确给出日期时不要填写日期。")
 async def create_task(c: Context, a: CreateTask) -> dict:
     draft = a.model_dump(exclude={"request_id"})
+    # 旧客户端在升级后重试同一条创建请求，编号和内容摘要应保持不变。
+    if draft["end_date"] is None:
+        del draft["end_date"]
     op_id = str(uuid5(NAMESPACE_URL, f"tempolist:{c.workspace.id}:{a.request_id}") if a.request_id else uuid4())
     # 任务 ID 含内容摘要：回执已存在但按此 ID 找不到任务，说明编号被用在了另一份内容上。
     id = str(uuid5(NAMESPACE_URL, op_id + digest(canonical(draft))))
@@ -270,6 +276,7 @@ class UpdateTask(OneTask):
     parent_id: Id | None = Field(default=None, description="上级任务 ID，null 为顶层")
     priority: Priority = None
     due_date: DueDate = None
+    end_date: EndDate = None
     start_time: Start = None
     end_time: End = None
     remind_before: RemindBefore = None
@@ -281,13 +288,20 @@ class UpdateTask(OneTask):
 def _fit(t: Task, patch: dict) -> dict:
     """只给出日期或开始时刻时带上其余时刻：清空日期即清空时段，移动开始时保持时长。"""
     if "due_date" in patch and patch["due_date"] is None:
-        return {"start_time": None, "end_time": None} | patch
+        return {"start_time": None, "end_time": None, "end_date": None} | patch
     if t.end_time and "start_time" in patch and "end_time" not in patch:
         start = patch["start_time"]
         if start is None:
             return patch | {"end_time": None}
         minutes = [int(x[:2]) * 60 + int(x[3:]) for x in (start, t.start_time, t.end_time)]
-        end = min(minutes[0] + minutes[2] - minutes[1], 23 * 60 + 59)  # 任务不跨日，超出当天时截到最后一分钟
+        shifted = minutes[0] + minutes[2] - minutes[1]
+        if t.end_date and "end_date" not in patch:
+            offset, end = divmod(shifted, 24 * 60)
+            return patch | {"end_date": shifted_end(t, patch.get("due_date", t.due_date), offset),
+                            "end_time": f"{end // 60:02d}:{end % 60:02d}"}
+        if patch.get("end_date"):
+            return patch
+        end = min(shifted, 23 * 60 + 59)  # 同日任务沿用原有的截断规则。
         return patch | {"end_time": f"{end // 60:02d}:{end % 60:02d}" if end > minutes[0] else None}
     return patch
 

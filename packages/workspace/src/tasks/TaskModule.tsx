@@ -3,7 +3,7 @@ import type { GroupBy, Mutation, Scope, SortBy, State, Task } from '@tempolist/d
 import { Suspense, lazy, useEffect, useSyncExternalStore } from 'react'
 import { openSuggestions } from '../board/Suggestions'
 import { openFilterForm } from '../board/filters'
-import { AddBar, AddButton } from '../quick/QuickAdd'
+import { openQuickAdd, AddButton } from '../quick/QuickAdd'
 import { openSettings } from '../settings/Settings'
 import { closePanel, notify, openPanel, run, select, setPrefs, useApp } from '../store'
 import type { ViewMode } from '../store'
@@ -13,7 +13,8 @@ import { listing, scopeEntity, scopeName } from './actions'
 import { Detail } from './Detail'
 import { TaskList, useBlocks } from './List'
 import { Menu, openListChooser, openListForm, openTagForm } from './menus'
-import { Sidebar, openDrawer } from './Sidebar'
+import { openSearch } from './Search'
+import { openDrawer } from './Sidebar'
 
 const Board = lazy(() => import('../board/Board'))
 const Timeline = lazy(() => import('../board/Timeline'))
@@ -101,9 +102,9 @@ function BatchBar({ multi }: { multi: string[] }) {
   )
 }
 
-function Head() {
+function Head({count}:{count:number}) {
   const mobile = useMobile()
-  const { state, scope, folded, multi } = useApp()
+  const { state, scope, multi, today } = useApp()
   const entity = scopeEntity(state, scope)
   const title = (scope.startsWith('list:') && entity && 'icon' in entity ? `${entity.icon} ` : '') + scopeName(state, scope)
   if (mobile && multi) {
@@ -120,13 +121,16 @@ function Head() {
   }
   return (
     <div className="mainHead">
-      <IconButton icon={mobile ? 'menu' : folded ? 'panelleftopen' : 'panelleftclose'} label="切换清单栏" size={mobile ? 22 : 18}
-        onClick={() => (mobile ? openDrawer() : useApp.setState({ folded: !folded }))} />
+      <IconButton icon="panelleft" label="切换清单栏" size={17} onClick={() => mobile ? openDrawer() : useApp.setState(s => ({folded: !s.folded}))} />
       <h1>{title}</h1>
+      <small className="countPill">{count}</small>
+      {scope==='today'&&<small className="headDate">{new Date(today+'T12:00:00').toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'long'})}</small>}
       <div className="headops">
+        <IconButton icon="search" label="搜索任务" size={17} onClick={openSearch}/>
         {scope === 'today' && <IconButton icon="lightbulb" label="推荐任务" size={20} onClick={(e) => openSuggestions(e.currentTarget)} />}
-        {!mobile && <IconButton icon="arrowdownup" label="分组与排序" size={18} onClick={(e) => openSortMenu(e.currentTarget)} />}
-        <IconButton icon="ellipsis" label="更多选项" size={22} onClick={(e) => openViewMenu(e.currentTarget)} />
+        <IconButton icon="arrowdownup" label="分组与排序" size={18} onClick={(e) => openSortMenu(e.currentTarget)} />
+        <IconButton icon="ellipsis" label="更多选项" size={18} onClick={(e) => openViewMenu(e.currentTarget)} />
+        {!isStatusScope(scope)&&<button aria-label={mobile ? "添加任务" : "新建任务"} className="newTask" onClick={()=>openQuickAdd()}><Icon name="plus" size={17}/><span>新建</span></button>}
       </div>
     </div>
   )
@@ -135,7 +139,7 @@ function Head() {
 export default function TaskModule() {
   const mobile = useMobile()
   const wide = useWide()
-  const { scope, folded, multi } = useApp()
+  const { scope, multi, prefs } = useApp()
   const view = useApp((s) => s.prefs.views[s.scope])
   const mode = viewsOf(scope).some(([v]) => v === view) ? view! : 'list'
   const special = isStatusScope(scope)
@@ -146,19 +150,22 @@ export default function TaskModule() {
   useEffect(() => { if (missing) useApp.setState({ scope: 'inbox', selectedId: null, multi: null }) }, [missing])
   useLayer(!!selected || !!multi, () => useApp.setState({ selectedId: null, multi: null }))
 
+  const count=blocks.reduce((n,b)=>b.kind==="done"?n:n+b.tasks.length,0)
   const panel = multi ? <BatchBar multi={multi} /> : selected && <Detail taskId={selected} />
   return (
     <>
-      {!mobile && !folded && <Sidebar />}
+
       <div className="taskspace">
-        <Head />
-        {!mobile && !special && mode === 'list' && <AddBar />}
+        <Head count={count}/>
+        {!special&&!multi&&<div className="viewModes">{viewsOf(scope).map(([key,text,icon])=>
+          <button key={key} aria-label={text+"视图"} aria-pressed={mode===key} onClick={()=>setPrefs({views:{...useApp.getState().prefs.views,[scope]:key}})}><Icon name={icon} size={15}/>{text}</button>
+        )}<small>{count} 项待办</small></div>}
         {mode === 'list' ? <TaskList key={scope} blocks={blocks} empty={special ? '暂无记录' : '没有待办任务'} />
           : <Suspense fallback={<div className="empt">正在加载…</div>}>{mode === 'board' ? <Board /> : <Timeline />}</Suspense>}
-        {mobile && !special && !multi && <AddButton />}
+        {mobile && (prefs.floatingAdd ?? prefs.fabLeft) && !special && !multi && <AddButton />}
       </div>
       {wide && mode === 'list'
-        ? <div className="rightPane">{panel || <div className="blankDetail"><Icon name="clipboardlist" size={97} /></div>}</div>
+        ? panel && <div className="rightPane">{panel}</div>
         : panel && (
           <div className={`detailsOverlay ${multi ? 'batching' : ''}`} onMouseDown={(e) => e.target === e.currentTarget && select(null)}>{panel}</div>
         )}

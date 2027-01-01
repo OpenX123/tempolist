@@ -3,9 +3,9 @@ import { applyLocal, completeTask, create, createTask, emptyState, mergeChanges,
 import type { Mutation, State, TaskDraft } from '@tempolist/domain'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import Calendar from '../src/calendar/Calendar'
+import Calendar, { CalendarSidebar } from '../src/calendar/Calendar'
 import { timeDrop } from '../src/calendar/drag'
-import { indexByDay, layout, lunarOf, shiftDate, weekNo } from '../src/calendar/model'
+import { calendarLabel, indexByDay, layout, lunarOf, previewOnDay, shiftDate, weekNo } from '../src/calendar/model'
 import { memoryRepo } from '../src/dev'
 import type { MemoryRepo } from '../src/dev'
 import { openQuickAdd } from '../src/quick/QuickAdd'
@@ -20,7 +20,8 @@ const media = vi.hoisted(() => {
 vi.mock('../src/quick/QuickAdd', () => ({ openQuickAdd: vi.fn() }))
 
 const TZ = 'Asia/Shanghai'
-const HOUR = 72 // 时间轴每小时像素
+// 时间轴随视口、偏好和缩放变化，模拟指针与网格必须共享渲染后的坐标系。
+const hourHeight = () => parseFloat(document.querySelector<HTMLElement>('.cal-time')!.style.getPropertyValue('--calh'))
 let repo: MemoryRepo
 let s: State
 const go = (m: Mutation[]) => { s = mergeChanges(s, applyLocal(s, m)); return m[0].id }
@@ -46,7 +47,7 @@ beforeEach(() => {
   // 每列宽 100，时间轴从 y=0 起，全天区在 y<0，x≥1000 为日历外。
   const index = (el: Element) => [...el.parentElement!.querySelectorAll('.cal-col')].indexOf(el)
   Element.prototype.getBoundingClientRect = function () {
-    if (this.classList.contains('cal-col')) return new DOMRect(index(this) * 100, 0, 100, 24 * HOUR)
+    if (this.classList.contains('cal-col')) return new DOMRect(index(this) * 100, 0, 100, 24 * hourHeight())
     if (this.classList.contains('cal-item')) return new DOMRect(0, parseFloat((this as HTMLElement).style.top), 100, parseFloat((this as HTMLElement).style.height))
     return new DOMRect(0, 0, 1280, 800)
   }
@@ -54,7 +55,7 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); vi.useRealTimers() })
 
-const at = (day: number, hour: number) => ({ clientX: day * 100 + 50, clientY: hour * HOUR })
+const at = (day: number, hour: number) => ({ clientX: day * 100 + 50, clientY: hour * hourHeight() })
 const pointer = (type: string, target: Element, where: { clientX: number; clientY: number }, pointerType = 'mouse') =>
   act(async () => { fireEvent(target, new PointerEvent(type, { bubbles: true, cancelable: true, isPrimary: true, button: 0, pointerId: 1, pointerType, ...where })) })
 const drag = async (target: Element, from: ReturnType<typeof at>, to: ReturnType<typeof at>, touch = false) => {
@@ -113,6 +114,27 @@ describe('日期与排布', () => {
 })
 
 describe('视图与显示范围', () => {
+  it('共用侧栏的日期、清单过滤和主视图保持同步，折叠后仍保留选择', async () => {
+    const id = add('旅行', { due_date: '2027-01-02' })
+    const calendar = await show()
+    const side = render(<CalendarSidebar />)
+    click('2027-01-02', side.container)
+    expect(block(id)).toBeTruthy()
+    const current = () => calendar.container.querySelector('[aria-label="2027-01-02"] small')
+    expect(current()?.textContent).toBe('廿五')
+    click('收集箱', side.container)
+    expect(block(id)).toBeNull()
+    side.unmount()
+    expect(current()?.textContent).toBe('廿五')
+    const again = render(<CalendarSidebar />)
+    click('所有', again.container)
+    expect(block(id)).toBeTruthy()
+    view('月')
+    expect(current()?.textContent).toBe('廿五')
+    view('日程')
+    expect(current()?.textContent).toBe('廿五')
+    expect(calendar.container.textContent).not.toMatch(/NaN|undefined/)
+  })
   it('CAL-01 桌面默认周，逐一切换全部视图，任务不变', async () => {
     const id = add('评审', { due_date: '2026-12-23', start_time: '14:00', end_time: '15:00' })
     add('浇水', { due_date: '2026-12-23' })
@@ -125,7 +147,9 @@ describe('视图与显示范围', () => {
     for (const n of [2, 6]) { view('多周'); click(`${n} 周`); expect(document.querySelectorAll('.cal-daycell')).toHaveLength(n * 7) }
     view('月'); expect(document.querySelectorAll('.cal-daycell')).toHaveLength(35)
     view('年'); expect(document.querySelectorAll('.cal-mini')).toHaveLength(12)
-    view('日程'); expect(document.querySelectorAll('.cal-agenda-day')).toHaveLength(2)
+    view('日程'); expect(document.querySelectorAll('.cal-agenda-day')).toHaveLength(14)
+    click('显示设置'); click('仅列出有任务的日期')
+    expect(document.querySelectorAll('.cal-agenda-day')).toHaveLength(2)
     expect(repo.commits).toEqual([])
     expect(repo.state.task).toBe(s.task)
   })
@@ -144,7 +168,7 @@ describe('视图与显示范围', () => {
     click('2026-12-22'); expect(heads()).toEqual(['22'])
     click('返回上一视图'); expect(heads()).toEqual(['21', '22', '23'])
     click('2026-12-22'); expect(heads()).toEqual(['22'])
-    click('更多选项')
+    click('显示设置')
     act(() => { closeTopLayer() }); expect(document.querySelector('.cal-pop')).toBeNull() // 系统返回先关菜单，再回上一视图
     act(() => { closeTopLayer() }); expect(heads()).toEqual(['21', '22', '23'])
     expect(closeTopLayer()).toBe(false)
@@ -164,11 +188,13 @@ describe('视图与显示范围', () => {
     const { unmount } = await show()
     expect(block(id)!.style.getPropertyValue('--tint')).toBe('#112233')
     expect(document.querySelector('.cal-datehead small')!.textContent).toBe('十三')
-    click('更多选项'); click('显示设置')
+    click('显示设置')
     click('显示农历'); click('按优先级')
     expect(block(id)!.style.getPropertyValue('--tint')).toBe('#ef6162')
     expect(document.querySelector('.cal-datehead small')!.textContent).toBe('')
     click('样式'); click('年视图热力图')
+    expect(useApp.getState().prefs.calendar.heat).toBe(false)
+    click('年视图热力图')
     fireEvent.keyDown(document, { key: 'Escape' })
     view('年')
     expect(screen.getAllByTitle('2026-12-22')[0].className).toContain('cal-level1')
@@ -188,13 +214,13 @@ describe('视图与显示范围', () => {
     await show()
     const seen = () => [work, home, done, ...gone].map((id) => !!block(id))
     expect(seen()).toEqual([true, true, true, false, false])
-    click('更多选项'); click('显示范围'); click('工作')
+    click('显示设置'); click('显示范围'); click('工作')
     expect(seen()).toEqual([false, true, true, false, false])
     view('月'); expect(seen()).toEqual([false, true, true, false, false])
-    click('更多选项'); click('显示范围'); click('收集箱')
+    click('显示设置'); click('显示范围'); click('收集箱')
     expect(seen()).toEqual([false, false, false, false, false])
     click('所有'); expect(seen()).toEqual([true, true, true, false, false])
-    click('显示范围'); click('显示设置'); click('显示已完成')
+    click('显示范围'); click('显示已完成')
     expect(seen()).toEqual([true, true, false, false, false])
     expect(repo.commits).toEqual([])
     expect(repo.state.task).toBe(s.task)
@@ -217,7 +243,7 @@ describe('排期与拖动', () => {
     const id = add('续费')
     add('取快递', { due_date: '2026-12-22' })
     await show()
-    click('更多选项'); click('安排任务')
+    click('显示设置'); click('安排任务')
     const pool = document.querySelector<HTMLElement>('.cal-schedule')!
     expect(within(pool).queryByText('取快递')).toBeNull()
     await drag(within(pool).getByRole('button', { name: '续费' }), at(9, 1), at(2, 10.05))
@@ -299,7 +325,7 @@ describe('排期与拖动', () => {
     const ids = [add('甲', { due_date: '2026-12-21', start_time: '09:00', end_time: '10:00' }), add('乙', { due_date: '2026-12-21', start_time: '09:30', end_time: '10:30' })]
     await show()
     for (const id of ids) { fireEvent.click(block(id)!); expect(useApp.getState().selectedId).toBe(id) }
-    expect(ids.map((id) => block(id)!.style.left)).toEqual(['calc(0% + 2px)', 'calc(50% + 2px)'])
+    expect(ids.map((id) => block(id)!.style.left)).toEqual(['calc(0% + 3px)', 'calc(50% + 3px)'])
     expect(openQuickAdd).not.toHaveBeenCalled()
   })
   it('CAL-02 手机长按后才拖动，选中后用控制点调整，取消手势恢复原样', async () => {
@@ -332,5 +358,113 @@ describe('排期与拖动', () => {
     await drag(block(id)!, at(0, 14.5), at(1, 9.5), true); await drop(block(id)!, at(1, 9.5), true)
     expect(plan(id)).toEqual(['2026-12-22', '09:00', '11:00'])
     expect(repo.commits).toHaveLength(2)
+  })
+})
+
+describe('日历布局、缩放与重复预览', () => {
+  it('可独立关闭农历和节日，自动识别除夕到元宵', () => {
+    const dates = ['2026-02-16', '2026-02-17', '2027-02-05', '2027-02-06', '2027-02-20']
+    expect(dates.map(d => calendarLabel(d, { holiday: true, lunar: false }))).toEqual(['除夕','春节','除夕','春节','元宵节'])
+    expect(calendarLabel('2027-02-06', { holiday: false, lunar: true })).toBe('正月')
+    expect(calendarLabel('2027-01-01', { holiday: false, lunar: false })).toBe('')
+  })
+  it('按真实锚点预览每月重复，短月之后恢复月末', () => {
+    const id = add('对账', { due_date: '2026-12-31', repeat: 'monthly' })
+    const row = s.task[id]
+    expect(['2026-12-31','2027-01-31','2027-02-28','2027-03-28','2027-03-31'].map(day => !!previewOnDay(row, day))).toEqual([false,true,true,false,true])
+  })
+  it('预览不写任务，不允许拖动伪造下一项，关闭后只保留当前待办', async () => {
+    const id = add('早会', { due_date: '2026-12-21', repeat: 'daily', start_time: '09:00' })
+    await show()
+    const preview = document.querySelector<HTMLElement>('[data-preview]')!
+    expect(document.querySelectorAll('[data-preview]')).toHaveLength(6)
+    await drag(preview, at(1, 9.25), at(2, 10.25))
+    await drop(preview, at(2, 10.25))
+    expect(repo.commits).toHaveLength(0)
+    click('显示设置'); click('未来重复安排')
+    expect(document.querySelector('[data-preview]')).toBeNull()
+    expect(block(id)).toBeTruthy()
+  })
+  it('布局比较、缩放和外部切换视图不改动任务，缩放后拖动按网格对齐', async () => {
+    const id = add('评审', { due_date: '2026-12-21', start_time: '14:00', end_time: '15:00' })
+    await show()
+    fireEvent.keyDown(document, { altKey: true, key: 'p' })
+    for (const label of ['B · 浮层','C · 专注','A · 三栏']) {
+      click(label)
+      expect(document.querySelector('.cal-stage')?.classList.contains('cal-layout-' + label[0])).toBe(true)
+    }
+    click('隐藏对比栏')
+    const before = hourHeight()
+    click('显示设置'); click('增加时间轴')
+    expect(hourHeight()).toBeGreaterThan(before)
+    fireEvent.keyDown(document, { key: 'Escape' })
+    act(() => useApp.setState(({ prefs }) => ({ prefs: { ...prefs, calendar: { ...prefs.calendar, mode: 'month' } } })))
+    expect(document.querySelectorAll('.cal-daycell')).toHaveLength(35)
+    fireEvent.keyDown(document, { key: 'w' })
+    fireEvent.keyDown(document, { key: 'ArrowRight' })
+    expect(block(id)).toBeNull()
+    fireEvent.keyDown(document, { key: 't' })
+    expect(repo.commits).toHaveLength(0)
+    await drag(block(id)!, at(0, 14.5), at(1, 9.5))
+    await drop(block(id)!, at(1, 9.5))
+    expect(plan(id)).toEqual(['2026-12-22','09:00','10:00'])
+  })
+})
+
+describe('跨日任务', () => {
+  it('跨年时间段按日切分，午夜结束不占次日，全天任务包含末日', () => {
+    const id = add('跨年值班', { due_date: '2026-12-31', end_date: '2027-01-02', start_time: '23:00', end_time: '01:00' })
+    const midnight = add('跨年倒计时', { due_date: '2026-12-31', end_date: '2027-01-01', start_time: '23:30', end_time: '00:00' })
+    const holiday = add('假期', { due_date: '2026-12-31', end_date: '2027-01-02' })
+    const day = indexByDay(s.task)
+    const hours = (d: string) => day.get(d)?.filter(t => t.start_time).map(t => [t.id, t.start_time, t.end_time])
+    expect(hours('2026-12-31')).toEqual([[id, '23:00', '24:00'], [midnight, '23:30', '24:00']])
+    expect(hours('2027-01-01')).toEqual([[id, '00:00', '24:00']])
+    expect(hours('2027-01-02')).toEqual([[id, '00:00', '01:00']])
+    expect(day.get('2027-01-02')?.map(t => t.id)).toContain(holiday)
+    expect(day.get('2027-01-03')).toHaveLength(0)
+    expect(s.task[id]).toMatchObject({ start_time: '23:00', end_time: '01:00' })
+  })
+  it('续段参与次日分列，从续段平移保留时长，可落回同日', async () => {
+    const id = add('夜班', { due_date: '2026-12-21', end_date: '2026-12-22', start_time: '23:00', end_time: '01:00' })
+    const conflict = add('冲突', { due_date: '2026-12-22', start_time: '00:15', end_time: '00:45' })
+    await show()
+    const parts = document.querySelectorAll<HTMLElement>(`[data-caltask="${id}"]`)
+    expect(parts).toHaveLength(2)
+    expect(parts[1].style.width).toBe(block(conflict)!.style.width)
+    expect(parts[1].style.left).not.toBe(block(conflict)!.style.left)
+    expect(parts[0].querySelector('[data-edge=end]')).toBeNull()
+    expect(parts[1].querySelector('[data-edge=start]')).toBeNull()
+    await drag(parts[1], at(1, .5), at(3, .5))
+    await drop(parts[1], at(3, .5))
+    expect(task(id)).toMatchObject({ due_date: '2026-12-23', end_date: '2026-12-24', start_time: '23:00', end_time: '01:00' })
+    await drag(block(id)!, at(2, 23.5), at(3, 9.5))
+    await drop(block(id)!, at(3, 9.5))
+    expect(task(id)).toMatchObject({ due_date: '2026-12-24', end_date: null, start_time: '09:00', end_time: '11:00' })
+    expect(repo.commits).toHaveLength(2)
+  })
+  it('夜间每日重复在同一天保留前晚续段和当日开始段', async () => {
+    const id = add('夜班', { due_date: '2026-12-21', end_date: '2026-12-22', start_time: '23:00', end_time: '01:00', repeat: 'daily' })
+    await show()
+    const parts = (day: number) => document.querySelectorAll('.cal-col')[day].querySelectorAll(`[data-caltask="${id}"]`)
+    expect(parts(0)).toHaveLength(1)
+    expect(parts(1)).toHaveLength(2)
+    expect(parts(1)[0].hasAttribute('data-preview')).toBe(false)
+    expect(parts(2)).toHaveLength(2)
+    expect(parts(2)[0].hasAttribute('data-carry')).toBe(true)
+    expect(parts(2)[1].hasAttribute('data-continues')).toBe(true)
+    expect(repo.commits).toHaveLength(0)
+  })
+  it('前后双向跨列框选都创建正确的跨日草稿', async () => {
+    await show()
+    const cols = document.querySelectorAll('.cal-col')
+    for (const [a, b] of [[0, 1], [1, 0]]) {
+      const from = at(a, a ? 1 : 23), to = at(b, b ? 1 : 23)
+      await drag(cols[a], from, to)
+      expect(document.querySelectorAll('.cal-preview')).toHaveLength(2)
+      await drop(cols[a], to)
+      expect(openQuickAdd).toHaveBeenLastCalledWith({ due_date: '2026-12-21', end_date: '2026-12-22', start_time: '23:00', end_time: '01:00' })
+    }
+    expect(repo.commits).toHaveLength(0)
   })
 })

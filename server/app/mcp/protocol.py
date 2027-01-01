@@ -5,9 +5,7 @@
 """
 import base64
 import json
-import math
-from collections import defaultdict, deque
-from time import monotonic, perf_counter
+from time import perf_counter
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Request, Response
@@ -15,6 +13,7 @@ from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 from sqlalchemy import update
 
+from ..core import rate
 from ..core.security import bearer
 from ..core.util import now_iso
 from ..models import Credential, McpCallLog
@@ -38,21 +37,6 @@ DENIED = {
     "personal": "个人 AI 权限不允许使用 {}，请用户在「设置 → AI 与同步」中调整",
     "credential": "当前授权不含 {}，请用户重新授权并勾选",
 }
-
-# shortcut: 限流窗口在进程内，多进程部署时各进程分别计数。需要多进程时改存数据库或 Redis。
-HITS: dict[str, deque] = defaultdict(deque)
-
-
-def hit(key: str, limit: int) -> int:
-    """记一次请求。超限时不计入，返回需要等待的秒数。"""
-    window, now = HITS[key], monotonic()
-    while window and window[0] <= now - 60:
-        window.popleft()
-    if len(window) >= limit:
-        return math.ceil(window[len(window) - limit] + 60 - now)
-    window.append(now)
-    return 0
-
 
 class Fault(Exception):
     """协议层错误。工具自身的失败放在结果的 isError 中，便于模型改正。"""
@@ -123,7 +107,8 @@ async def _admit(request: Request, caller: Caller, token: str):
         return "role", Fault(403, 403, "账号已停用")
     if not caller.site["mcp_enabled"]:
         return "site", Fault(403, 403, "管理员已关闭 AI 接入")
-    if wait := hit(caller.user.id, caller.site["rate_limit"]):
+    limits = {rate.key("mcp", caller.user.id): caller.site["rate_limit"]}
+    if wait := await rate.hit(request.app.state.db, "mcp_account", limits):
         return "rate_limit", Fault(429, 429, f"请求过于频繁，请在 {wait} 秒后重试。本次未执行", headers={"Retry-After": str(wait)})
     used = caller.credential.last_used_at
     if not used or used < now_iso(seconds=-60):

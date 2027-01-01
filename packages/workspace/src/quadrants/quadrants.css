@@ -1,2 +1,78 @@
-details:not([open])>.groupbar svg{transform:rotate(-90deg)}
-.quadrant .swipe{content-visibility:auto;contain-intrinsic-size:auto 45px}
+/* 四象限与任务页共用控件和分隔色，排序与分组不改写行数据。 */
+#workspace .quadbox,.quadbox{background:var(--bg);color:var(--fg);container:quad / inline-size;font-size:14px}
+.quadbox .qtop,.quadbox .qsort,.quadbox .qadd,.quadbox .qhead,.quadbox .qhead>button:first-child{display:flex;align-items:center;min-width:0}
+.quadbox .qtop{height:calc(62px + var(--safe-top,0px));padding:var(--safe-top,0px) 20px 0;gap:5px;flex:none}
+.quadbox .qtop h1{font:inherit;font-weight:650;font-size:19px;letter-spacing:-.4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0 4px}
+.quadbox .qtop small,.quadbox .qhead small{font-size:12px;font-weight:400;color:var(--muted);font-variant-numeric:tabular-nums}
+.quadbox .qtop small{background:var(--soft,var(--hover));padding:2px 6px;border-radius:5px}
+.quadbox .qspacer{flex:1}
+.quadbox .qtop .ib,.quadbox .qhead .ib{flex:none;color:var(--muted);width:30px;height:30px;position:static;border-radius:6px;box-shadow:none;background:transparent;border:none}
+.quadbox .qadd,.quadbox .qsort{flex:none;height:30px;white-space:nowrap;font-size:13px;font-weight:500;border-radius:var(--control,6px)}
+.quadbox .qsort{color:var(--muted);gap:6px;padding:0 8px}
+.quadbox .qadd{padding:0 11px 0 8px;gap:4px;background:var(--accent,var(--blue));color:var(--buttonInk,white);margin-left:6px;touch-action:none}
+.quadbox .qadd:hover{filter:brightness(.93)}
+.quadbox .qhead button:hover,.quadbox .qtop .ib:hover,.quadbox .qsort:hover,.quadbox .qgrip:hover{background:var(--hover);color:var(--fg)}
+.quadbox .quads{margin:0 22px 22px;gap:0;padding:0;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.quadbox .quadrant{border-radius:0;padding:0;transition:background-color .15s,box-shadow .15s}
+.quadbox .quads:not(.qexpanded) .quadrant:nth-child(odd){border-right:1px solid var(--line)}
+.quadbox .quads:not(.qexpanded) .quadrant:nth-child(-n+2){border-bottom:1px solid var(--line)}
+.quadbox .qexpanded{display:flex}
+.quadbox .qexpanded .quadrant{flex:1}
+.quadbox .qhead{padding:8px 12px 8px 8px;gap:6px;justify-content:space-between;background:color-mix(in srgb,var(--q) 6%,var(--bg));color:var(--fg)}
+.quadbox .qhead>button:first-child{padding:5px;gap:8px;border-radius:5px}
+.quadbox .qhead em{flex:none;border-radius:5px;color:color-mix(in srgb,var(--q) 73%,var(--fg));font-size:12px;background:color-mix(in srgb,var(--q) 13%,var(--bg));width:23px;height:23px;font-weight:700;line-height:23px}
+.quadbox .qhead b{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.quadbox .qscroll{padding:5px 7px 25px;min-height:0;overscroll-behavior:contain;position:relative;flex:1}
+.quadbox .empt{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;font-size:13px;color:var(--muted);padding:6vh 0}
+.quadbox .qrow{display:grid;grid-template-columns:minmax(0,1fr) 25px;position:relative;align-items:center;padding-right:8px}
+.quadbox .qrow+.qrow{border-top:1px solid var(--line)}
+.quadbox .qrow .swipe{min-width:0}
+.quadbox .qrow .taskrow{display:grid;grid-template-columns:20px minmax(0,1fr);gap:3px 7px;min-height:0;padding:calc(9px * var(--scale,1)) 8px;line-height:1.5;align-items:flex-start;font-size:14px;border:none}
+.quadbox .qrow .taskrow:before,.quadbox .qrow .taskrow:after{display:none}
+.quadbox .qrow .tick{margin:3px auto 0;width:16px;height:16px;box-sizing:border-box;border-radius:var(--tick,5px)}
+.quadbox .qrow .rowcontent{min-width:0}
+.quadbox .qrow .rowright{grid-column:2;display:block;min-width:0;margin:0;max-width:100%}
+.quadbox .qrow .rowdt{display:flex;flex-direction:row;align-items:center;gap:3px 8px;flex-wrap:wrap;color:var(--muted);font-size:12px;line-height:1.65}
+.quadbox .qrow .rd{font-size:12px;white-space:normal;text-align:left;color:var(--muted)}
+.quadbox .qrow .late{color:var(--red)}
+.quadbox .qrow .meta{color:var(--muted);font-size:12px}
+.quadbox .qgrip{width:25px;height:34px;display:grid;place-items:center;border-radius:5px;touch-action:none;cursor:grab;color:var(--muted);opacity:.55;transition:opacity .14s}
+.quadbox .qgrip i{width:10px;height:15px;background:radial-gradient(circle,currentColor 1px,transparent 1.4px) 0 0/5px 5px}
+.quadbox .qrow:is(:hover,:focus-within) .qgrip{opacity:1}
+.quadbox .quadrant.dropping{box-shadow:inset 0 0 0 1.5px var(--accent);background:color-mix(in srgb,var(--accent) 4%,var(--bg));outline:none}
+.quadbox .qrow:is(.qbefore,.qafter):after{content:"";position:absolute;left:3px;right:3px;height:3px;background:var(--accent);border-radius:4px;z-index:1}
+.quadbox .qbefore:after{top:-2px}
+.quadbox .qafter:after{bottom:-2px}
+.qghost{position:fixed;z-index:1000;display:grid;gap:2px;pointer-events:none;box-shadow:var(--shadow);background:var(--surface,var(--bg));color:var(--fg);padding:9px 14px;border:1px solid var(--line);border-radius:9px;font-size:13px;max-width:215px}
+.qghost small,.qmenu small,.qmenu p{color:var(--muted)}
+.qmenu{padding:6px;font-size:13px;max-width:245px}
+.qmenu .choice{width:100%;font-size:13px;min-height:31px;gap:8px;padding:5px 9px}
+.qmenu small,.qmenu b{display:block;padding:8px 9px}
+.qmenu p{font-size:12px;line-height:1.7;padding:9px;margin:0}
+.qmenu .choice+p{border-top:1px solid var(--line)}
+@container quad (max-width:610px){
+ .quadbox .qtop{height:calc(55px + var(--safe-top,0px));padding-inline:12px;gap:1px}
+ .quadbox .qtop h1{font-size:17px}
+ .quadbox .qtop small,.quadbox .qadd span,.quadbox .qsort>svg:last-child,.quadbox .qrow .rowdt .meta{display:none}
+ .quadbox .qsort{font-size:12px;gap:3px;padding:0 5px}
+ .quadbox .qadd{width:30px;height:30px;border-radius:50%;padding:0;justify-content:center}
+ .quadbox .quads{margin:0 8px 12px}
+ .quadbox .qhead{padding:5px 3px;gap:1px}
+ .quadbox .qhead b{font-size:12px}
+ .quadbox .qhead>button:first-child{padding:4px 2px;gap:4px}
+ .quadbox .qhead em{width:18px;height:18px;font-size:10px}
+ .quadbox .qhead .ib{width:24px}
+ .quadbox .qscroll{padding:3px}
+ .quadbox .qrow{padding:0;grid-template-columns:minmax(0,1fr) 26px}
+ .quadbox .qrow .taskrow{font-size:13px;grid-template-columns:18px minmax(0,1fr);gap:2px 3px;padding:8px 2px}
+ .quadbox .qrow .rowtitle>.thin{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;overflow-wrap:anywhere}
+ .quadbox .qrow .rd{font-size:11px}
+ .quadbox .qgrip{height:39px;opacity:.88}
+}
+@container quad (max-width:370px){
+ .quadbox .qtop [aria-label="搜索任务"],.quadbox .quads:not(.qexpanded) .qhead em{display:none}
+ .quadbox .quads:not(.qexpanded) .qhead b{font-size:11px}
+}
+.quadbox .qorigin{max-width:45%}
+.quadbox .qorigin:before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--lc);margin-right:4px}
+@container quad (max-width:610px){.quadbox .quads:not(.qexpanded) .qorigin{display:none}}

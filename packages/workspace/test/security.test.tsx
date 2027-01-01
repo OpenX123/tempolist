@@ -29,6 +29,7 @@ beforeEach(async () => {
     if (path === 'GET /auth/me') return reply(200, { email_verified: verified })
     if (path === 'GET /auth/sessions') return reply(200, { items: sessions })
     if (path === 'DELETE /auth/sessions/s2') { sessions = sessions.filter((s) => s.id !== 's2'); return reply(204) }
+    if (path === 'POST /auth/revoke-all') return reply(204)
     if (path === 'POST /auth/password') return body.old === 'old password' ? reply(204) : reply(400, { detail: { code: 'bad_password', message: '原密码不正确' } })
     if (path === 'POST /auth/verify-email') { verified = body.code === 'CODE'; return body.code && !verified ? reply(400, { detail: { code: 'code_invalid', message: '确认码无效' } }) : reply(200, { email_verified: verified }) }
     throw new Error(path)
@@ -73,4 +74,18 @@ test('确认邮箱后显示已确认，站点没有邮件服务时说明改由�
   render(<PanelHost />)
   openSecurity()
   await screen.findAllByText(/本站未配置邮件/)
+})
+
+test('紧急撤销需要确认密码，提示当前设备会保留', async () => {
+  openSecurity()
+  await userEvent.click(await screen.findByRole('button', { name: '紧急撤销' }))
+  expect(screen.getByText(/保留当前设备/)).toBeTruthy()
+  await userEvent.click(screen.getByRole('button', { name: '取消撤销' }))
+  expect(screen.queryByLabelText('当前密码')).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: '紧急撤销' }))
+  expect(sent.some(([p]) => p === 'POST /auth/revoke-all')).toBe(false)
+  await userEvent.type(screen.getByLabelText('当前密码'), 'example-pass')
+  await userEvent.click(screen.getByRole('button', { name: '确认撤销' }))
+  await waitFor(() => expect(sent).toContainEqual(['POST /auth/revoke-all', { password: 'example-pass' }]))
+  expect(screen.queryByLabelText('当前密码')).toBeNull()
 })

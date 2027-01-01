@@ -1,0 +1,231 @@
+/* 各套外观共用工作区结构。主题只绘制颜色、描边和圆角。 */
+:root{--navMuted:color-mix(in srgb,var(--navInk) 78%,var(--nav));--navLine:color-mix(in srgb,var(--navInk) 14%,var(--nav));--control:8px;--tick:5px;--event:5px;--lift:0 2px 7px #19223809}
+.deskNav{--text:var(--navInk);--fg:var(--navInk);--muted:var(--navMuted);--muter:var(--navMuted);--line:var(--navLine);--hover:color-mix(in srgb,var(--navInk) 8%,var(--nav));background:var(--nav);color:var(--navInk)}
+.deskNav :is(.mod.on,.si.chosen),.deskNav .si.chosen{background:var(--navSelect);color:var(--navActive)}
+#app .deskNav :is(.mod.on,.si.chosen) :is(svg,small,.sicon){color:inherit}
+#app :is(:is(.newTask,.qadd,.cal-primary),.primary,.modep,.ttag){border-radius:var(--control)}
+/* 工作区沿用同一组组件。导航、画布和控件分别选取前景色。 */
+.deskNav .brand{color:var(--navInk)}
+.deskNav :is(.mod,.minimonth button){transition:background-color .16s,color .16s}
+.deskNav :is(.mod,.sideuser,.ib):focus-visible{outline-color:var(--navInk)}
+.deskNav .mod small{font-weight:500}
+.deskNav .mod:hover:not(.on),.deskNav .sideuser:hover{background:var(--hover)}
+.deskNav .mini-grid .now i,.mcell.now .mday,.dhead.now .dn,.ticks .nowtick{color:#fff;background:#cd3c3f}
+#app .done .tick{background:var(--green);color:var(--bg);border-color:var(--green)}
+#app :is(.tick,.evtick,.det-box,.sq){border-radius:var(--tick)}
+#app .evt{border-radius:var(--event)}
+#app .taskrow .ttag{color:color-mix(in srgb,var(--tc) 30%,var(--fg))}
+#app .evt:not(.sel){--ink:color-mix(in srgb,var(--cc) 21%,var(--fg))}
+#app .evt.sel{background:color-mix(in srgb,var(--cc) 50%,#171923);color:#fff;outline:1px solid var(--bg)}
+#app .viewModes button[aria-pressed=true]:not(:disabled){color:var(--accent);border-color:var(--accent)}
+:is(.addbar,.rd,.cmdrow,.slim):focus-visible{outline-color:var(--accent)}
+:root[data-dark=yes]{--lift:0 1px 2px #0002,0 3px 14px #0001}
+:root:not([data-look=default]) :is(.access .e-primary,.ad-switch[aria-checked=true]){background:var(--accent);color:var(--buttonInk)}
+:root:not([data-look=default]) :is(.tcol.focus,.dhead.now){background-color:color-mix(in srgb,var(--accent) 5%,var(--bg))}
+:root:not([data-look=default]) :is(.detail .dhead,.dfoot){background-color:var(--side)}
+:root:not([data-look=default]) :is(.card,.st-item:hover,.det-dialog){background-color:var(--surface)}
+
+:root[data-look=sprout]{--landscape:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 92' fill='%239de6b1'%3E%3Cpath opacity='.12' d='M0 86Q35 33 120 68T220 48V92H0Z'/%3E%3Cg opacity='.36'%3E%3Cpath d='M148 88Q142 43 102 44Q107 75 148 88M151 75Q188 68 193 26Q153 36 151 75M92 90Q89 64 63 66Q67 85 92 90'/%3E%3Cpath stroke='%239de6b1' stroke-width='2' fill='none' d='M151 92Q149 65 166 52'/%3E%3C/g%3E%3C/svg%3E")}
+:root[data-look=nord]{--landscape:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 92' fill='%23b8eeff'%3E%3Ccircle cx='60' cy='25' r='15' opacity='.33'/%3E%3Cpath d='M0 65L39 33L67 56L110 20L178 63L200 41L220 60V92H0Z' opacity='.16'/%3E%3Cpath d='M0 79L48 52L97 81L158 25L220 67V92H0Z' opacity='.25'/%3E%3Cpath d='M158 25L130 51L151 41L157 48L164 39L184 43Z' opacity='.67'/%3E%3C/svg%3E")}
+:root[data-look=night]{--landscape:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 92' fill='%23d8ddff'%3E%3Cpath d='M166 20a21 21 0 1 0 19 33A26 26 0 0 1 166 20' opacity='.7'/%3E%3Cpath d='M0 85Q70 91 206 30M70 89Q110 86 220 48' stroke='%23b4c8ff' fill='none' opacity='.31'/%3E%3Cpath d='M88 30l2 5 5 2-5 2-2 5-2-5-5-2 5-2ZM42 53l1 3 3 1-3 1-1 3-1-3-3-1 3-1Z'/%3E%3Ccircle cx='95' cy='68' r='3'/%3E%3C/svg%3E")}
+
+/* 德古拉的导航与语法色。分组的双斜线是装饰，优先级和逾期仍取原任务状态。 */
+:root[data-look=dracula]{
+  --control:5px;--tick:3px;--event:4px;
+  --pink:#a32569;--cyan:#076575;--mint:#11664b;
+}
+:root[data-look=dracula][data-dark=yes]{--pink:#ff79c6;--cyan:#8be9fd;--mint:#50fa7b}
+[data-look=dracula] .deskNav :is(.mod.on,.si.chosen){background:#44475a;color:#f8f8f2;box-shadow:inset 3px 0 #bd93f9;border-radius:3px}
+[data-look=dracula] .deskNav :is(.mod.on,.si.chosen)>svg{color:#ff79c6}
+[data-look=dracula] .deskNav .mod small{color:#8be9fd}
+[data-look=dracula] :is(:is(.mainHead,.qtop) h1,.period,.qhead b,.pv-colname b,.groupbar b){color:var(--accent)}
+[data-look=dracula] :is(.viewModes,.datestrip,.qhead){background:var(--side)}
+[data-look=dracula] #app .viewModes button[aria-pressed=true]{
+  color:var(--pink);background:var(--bg);border-color:var(--bg);box-shadow:inset 0 2px var(--pink)
+}
+[data-look=dracula] :is(.countPill,.groupbar small,.qhead>button>span,.pv-meta){color:var(--cyan)}
+[data-look=dracula] .rd:not(.late){color:var(--mint)}
+[data-look=dracula] #app .taskscroll .taskrow .ttag{color:var(--pink);background:color-mix(in srgb,var(--pink) 9%,var(--bg))}
+[data-look=dracula] .qhead{box-shadow:inset 0 2px var(--q)}
+[data-look=dracula] #app .evt:not(.sel,.done){background:color-mix(in srgb,var(--cc) 11%,var(--surface));color:var(--fg);box-shadow:inset 0 0 0 1px var(--line)}
+[data-look=dracula] .evt:not(.sel,.done) time{color:var(--cyan)}
+
+/* 蓝晶石的切面放在侧栏底部，主区保持平整，避免影响表格、日历及拖放。 */
+[data-look=topaz]{
+  --control:9px;--tick:50%;--event:8px;
+  --facet:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 186'%3E%3Cpath fill='%237ccdf3' opacity='.18' d='M0 84L115 160L240 38V186H0Z'/%3E%3Cpath fill='%23477fcf' opacity='.2' d='M0 186L86 87L240 163V186Z'/%3E%3Cpath fill='%2358b5e5' opacity='.27' d='M86 87L148 186H33Z'/%3E%3Cpath fill='%23ccf5ff' opacity='.24' d='M86 87L33 186L0 159Z'/%3E%3Cpath fill='%235997ed' opacity='.23' d='M240 0V186H122Z'/%3E%3Cpath fill='%239edafa' opacity='.33' d='M240 38V156L145 128Z'/%3E%3Cpath fill='%232672d5' opacity='.17' d='M240 125L199 186H77Z'/%3E%3C/svg%3E")
+}
+[data-look=topaz] .deskNav{
+  background:var(--facet) center bottom/100% auto no-repeat,linear-gradient(145deg,color-mix(in srgb,#91ebf6 15%,var(--nav)),var(--nav) 52%,color-mix(in srgb,#a7a6ff 12%,var(--nav)))
+}
+[data-look=topaz] .deskNav .sidefoot{background:color-mix(in srgb,var(--nav) 75%,transparent)}
+[data-look=topaz] .deskNav :is(.mod.on,.si.chosen){background:var(--surface);color:var(--accent);border-radius:8px;box-shadow:0 2px 5px #133b7012}
+[data-look=topaz] :is(:is(.mainHead,.qtop) h1,.period,.groupbar b,.qhead b,.countPill){color:var(--accent)}
+[data-look=topaz] :is(:is(.mainHead,.qtop),.caltop){background:linear-gradient(110deg,var(--nav),var(--bg) 75%)}
+[data-look=topaz] .gblock{background:var(--surface);border-radius:12px;box-shadow:0 0 0 8px var(--surface),0 0 0 9px var(--line)}
+[data-look=topaz] :is(.groupbar .groupDot,.ctdot){border-radius:2px}
+[data-look=topaz] :is(.ttag,.countPill,.dhead .dn,.mini-grid i){border-radius:20px}
+[data-look=topaz] .taskscroll .swipe+.swipe .taskrow:before{background:linear-gradient(90deg,var(--line),transparent)}
+[data-look=topaz] .quads{background:var(--surface);border-radius:12px}
+[data-look=topaz] .qhead{background:linear-gradient(110deg,color-mix(in srgb,var(--q) 15%,var(--surface)),var(--surface))}
+[data-look=topaz] :is(.datestrip,.allstrip,.tcol:not(.focus,.hol)){background-color:var(--surface)}
+[data-look=topaz] #app .evt:not(.sel,.done){background:linear-gradient(130deg,color-mix(in srgb,var(--cc) 20%,var(--surface)),color-mix(in srgb,var(--cc) 8%,var(--surface)));color:var(--fg);box-shadow:var(--lift)}
+
+/* 主题不覆盖字号、行高、间距或控件尺寸。描边使用内阴影，图案作为背景绘制。 */
+:root[data-look=white]{--control:18px;--tick:50%;--event:3px}
+[data-look=white] .deskNav{border-right-color:transparent}
+[data-look=white] .deskNav :is(.mod.on,.si.chosen){background:var(--surface);box-shadow:inset 2px 0 var(--fg);border-radius:0}
+[data-look=white] :is(.taskscroll .swipe+.swipe .taskrow:before,.nsep){background:transparent}
+[data-look=white] :is(.qhead,.dhead.now){background:transparent}
+[data-look=white] #app .evt:not(.sel){background:var(--bg);box-shadow:inset 0 0 0 1px var(--line);color:var(--fg)}
+
+:root[data-look=gray]{--tick:3px;--control:5px;--event:3px}
+[data-look=gray] :is(:is(.mainHead,.qtop),.caltop,.viewModes,.detail .dhead,.dfoot,.qhead){background:var(--side)}
+[data-look=gray] .gblock{background:var(--surface);box-shadow:0 0 0 8px var(--surface),0 0 0 9px var(--line)}
+[data-look=gray] .groupbar{background:var(--side);box-shadow:0 0 0 3px var(--side)}
+[data-look=gray] .mod.on{box-shadow:inset 0 0 0 1px var(--line)}
+[data-look=gray] :is(.timegrid,.allstrip,.quads section){background:var(--surface)}
+[data-look=gray] #app .evt:not(.sel){background:var(--bg);box-shadow:0 1px 2px #0002;color:var(--fg)}
+
+:root[data-look=blue]{--control:9px;--tick:50%;--event:8px}
+[data-look=blue] .deskNav :is(.mod.on,.si.chosen){color:var(--buttonInk);border-radius:8px}
+[data-look=blue] :is(.mod:not(.on)>svg,.groupbar b,:is(.mainHead,.qtop) h1){color:var(--accent)}
+[data-look=blue] .taskscroll{background:var(--side)}
+[data-look=blue] .taskscroll .taskrow{background:var(--surface);border-radius:0}
+[data-look=blue] .groupbar+.taskscroll .taskrow{border-top-left-radius:12px;border-top-right-radius:12px}
+[data-look=blue] .taskscroll .taskrow:last-child{border-bottom-left-radius:12px;border-bottom-right-radius:12px}
+[data-look=blue] .gblock .taskscroll .taskrow:is(:hover,.picked){background:color-mix(in srgb,var(--accent) 10%,var(--surface))}
+[data-look=blue] :is(.ttag,.countPill,.dhead .dn,.mini-grid i){border-radius:100px}
+[data-look=blue] .viewModes button[aria-pressed=true]{background:var(--side);border-radius:8px 8px 0 0}
+
+:root[data-look=night]{--control:9px;--event:7px;--tick:6px}
+:root:is([data-look=sprout],[data-look=night],[data-look=nord]) .deskNav{background-image:var(--landscape);background-repeat:no-repeat;background-position:center bottom 52px;background-size:100% auto}
+:root:is([data-look=sprout],[data-look=night],[data-look=nord]) .deskNav .sidefoot{background-color:var(--nav)}
+[data-look=night] .mod.on{box-shadow:0 3px 9px #0a042336}
+[data-look=night] .groupbar{box-shadow:inset 2px 0 var(--accent);background:var(--side);border-radius:0 5px 5px 0}
+[data-look=night] :is(.qhead,.viewModes,.caltop,:is(.mainHead,.qtop),.datestrip){background:var(--side)}
+[data-look=night] .viewModes .viewModes small{color:var(--accent)}
+[data-look=night] #app .evt:not(.done,.sel){background:color-mix(in srgb,var(--cc) 48%,#151c46);color:#fff;border-left-color:color-mix(in srgb,var(--cc) 60%,white)}
+
+:root[data-look=sprout]{--control:16px;--tick:50% 3px;--event:10px}
+[data-look=sprout] .mod{border-radius:18px}
+[data-look=sprout] :is(:is(.mainHead,.qtop) h1,.period,.gblock .groupbar b,.dhead.now){color:var(--accent)}
+[data-look=sprout] .gblock{border-radius:9px;background:var(--surface);box-shadow:0 0 0 7px var(--surface),0 0 0 8px var(--line),0 7px 17px #21462a10}
+[data-look=sprout] :is(.ttag,.countPill,.rd:not(.late)){border-radius:16px;background:var(--side);box-shadow:0 0 0 3px var(--side)}
+[data-look=sprout] #app .taskrow .ttag{background:var(--side)}
+[data-look=sprout] .quads{background:var(--surface);box-shadow:var(--lift);border-radius:16px}
+[data-look=sprout] :is(.datestrip,.allstrip,.caltop){background:var(--surface)}
+[data-look=sprout] #app .evt:not(.sel,.done){background:color-mix(in srgb,var(--cc) 11%,var(--surface));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--cc) 30%,transparent),var(--lift)}
+
+:root[data-look=orange]{--control:16px;--tick:50%;--event:7px;--banner:#be421e}
+:root[data-look=orange][data-dark=yes]{--banner:#92351e}
+:root[data-look=nord]{--control:5px;--tick:4px;--event:4px;--banner:var(--nav)}
+:root:is([data-look=orange],[data-look=nord]) #app :is(.caltop,:is(.mainHead,.qtop)){background:var(--banner);color:#fff;border-color:var(--banner)}
+:root:is([data-look=orange],[data-look=nord]) #app :is(.countPill,.pv-headsub,.caltop .modep svg){color:#fff}
+:root:is([data-look=orange],[data-look=nord]) #app .countPill{background:#0002;box-shadow:inset 0 0 0 1px #fff3}
+:root:is([data-look=orange],[data-look=nord]) #app .pv-pop{color:var(--fg)}
+:root:is([data-look=orange],[data-look=nord]) #app :is(.caltop,:is(.mainHead,.qtop))>button:focus-visible{outline:2px solid white;outline-offset:2px}
+:root:is([data-look=orange],[data-look=nord]) #app :is(.caltop,:is(.mainHead,.qtop)) :is(:is(.newTask,.qadd,.cal-primary),.primary){background:#fff;color:var(--banner)}
+:root:is([data-look=orange],[data-look=nord]) #app :is(.caltop,:is(.mainHead,.qtop)) :is(.slim,.ib,.modep,.qsort,.todaybtn){background:transparent;color:#fff}
+:root:is([data-look=orange],[data-look=nord]) #app :is(.caltop,:is(.mainHead,.qtop)) button:is(.slim,.ib,.modep,.qsort,.todaybtn):hover{background:#ffffff20}
+[data-look=orange] .mod{border-radius:0 21px 21px 0}
+[data-look=orange] .mod.on{box-shadow:inset 3px 0 var(--accent)}
+[data-look=orange] :is(.viewModes,.datestrip){background:var(--side)}
+[data-look=orange] .groupbar{box-shadow:0 1px var(--line)}
+[data-look=orange] .taskscroll .swipe+.swipe .taskrow:before{background:transparent}
+[data-look=orange] #app .evt:not(.sel,.done){background:var(--surface);box-shadow:inset 0 0 0 1px var(--cc)}
+[data-look=orange] .qhead{box-shadow:inset 0 3px var(--q)}
+[data-look=nord] .quads{background:var(--surface)}
+[data-look=nord] #app :is(.mainHead,.qtop) :is(.newTask,.qadd,.cal-primary),[data-look=nord] #app .caltop .primary{background:var(--navSelect);color:var(--navActive)}
+[data-look=nord] .gblock{background:var(--surface);border-radius:2px;box-shadow:0 0 0 6px var(--surface),0 0 0 7px var(--line)}
+[data-look=nord] .groupbar{background:var(--side);box-shadow:0 0 0 2px var(--side)}
+[data-look=nord] :is(.qhead,.datestrip){background:var(--side)}
+[data-look=nord] .tcol:not(.focus){background-color:var(--surface)}
+[data-look=nord] #app .evt:not(.sel,.done){background:color-mix(in srgb,var(--cc) 17%,var(--surface));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--cc) 28%,transparent)}
+
+:root[data-look=taro]{--control:22px;--tick:8px;--event:11px}
+[data-look=taro] .mod{border-radius:18px}
+[data-look=taro] .deskNav :is(.mod.on,.si.chosen){background:var(--surface);color:var(--accent);box-shadow:var(--lift)}
+[data-look=taro] :is(.viewModes,:is(.mainHead,.qtop),.caltop){border-color:transparent}
+[data-look=taro] .groupbar button:first-child{border-radius:15px;background:var(--pastel);box-shadow:0 0 0 1px var(--pastel)}
+[data-look=taro] .gblock{--stripe:#a88de8;--pastel:color-mix(in srgb,var(--stripe) 22%,var(--bg))}
+[data-look=taro] .gblock:nth-child(3n+2){--stripe:#f08fa8}
+[data-look=taro] .gblock:nth-child(3n){--stripe:#60c9b4}
+[data-look=taro] .taskscroll .taskrow{background:var(--surface);box-shadow:inset 0 0 0 2px var(--bg),var(--lift);border-radius:14px}
+[data-look=taro] .taskscroll .swipe+.swipe .taskrow:before{background:transparent}
+[data-look=taro] .taskscroll .taskrow:is(:hover,.picked){background:color-mix(in srgb,var(--accent) 6%,var(--surface));box-shadow:inset 0 0 0 2px var(--accent)}
+[data-look=taro] :is(.ttag,.countPill,.viewModes small){border-radius:14px}
+[data-look=taro] .quads section{background-color:var(--surface)}
+[data-look=taro] .qhead{background:color-mix(in srgb,var(--q) 13%,var(--surface))}
+[data-look=taro] #app .evt:not(.sel,.done){background:color-mix(in srgb,var(--cc) 24%,var(--surface));box-shadow:var(--lift)}
+[data-look=taro] :is(.allstrip,.datestrip){background:var(--surface)}
+
+:root[data-look=paper]{--control:4px;--tick:2px;--event:3px;--rule:color-mix(in srgb,#c46151 38%,transparent)}
+[data-look=paper] .deskNav{background-image:radial-gradient(color-mix(in srgb,var(--navInk) 9%,transparent) .65px,transparent .85px);background-size:7px 7px}
+[data-look=paper] .taskscroll{background-image:linear-gradient(90deg,transparent 5px,var(--rule) 5px 6px,transparent 6px)}
+[data-look=paper] .taskscroll .taskrow{border-radius:0;box-shadow:inset 0 -1px var(--line)}
+[data-look=paper] .taskscroll .swipe+.swipe .taskrow:before{background:transparent}
+[data-look=paper] .deskNav :is(.mod.on,.si.chosen){border-radius:3px;box-shadow:inset 3px 0 var(--accent)}
+[data-look=paper] :is(.qhead b,.groupbar b:not(.late),.viewModes button[aria-pressed=true],.dhead:not(.now) .dn){background:linear-gradient(transparent 54%,#e6b34c50 54% 94%,transparent 94%)}
+[data-look=paper] #app .evt:not(.sel,.done){box-shadow:1px 2px 0 #47382418}
+[data-look=paper] .quads{border-radius:1px;border-color:var(--rule)}
+
+:root[data-look=border]{--control:10px;--event:9px;--tick:6px}
+[data-look=border] .deskNav{box-shadow:inset -1px 0 var(--line)}
+[data-look=border] .deskNav :is(.mod.on,.si.chosen){background:var(--side);color:var(--accent);box-shadow:inset 0 0 0 1px var(--line),var(--lift);border-radius:9px}
+[data-look=border] .gblock{background:var(--surface);border-radius:7px;box-shadow:0 0 0 6px var(--surface),0 0 0 7px var(--line),0 4px 10px 5px #1518420a}
+[data-look=border] :is(.viewModes,:is(.mainHead,.qtop),.caltop,.qhead,.quads,.allstrip,.datestrip){background:var(--surface)}
+[data-look=border] .quads{box-shadow:var(--lift);border-radius:13px}
+[data-look=border] #app .evt:not(.sel,.done){background:var(--surface);box-shadow:inset 0 0 0 1px var(--line),var(--lift);color:var(--fg)}
+
+:root[data-look=encore]{--control:12px;--tick:50%;--event:9px}
+[data-look=encore] .deskNav{
+ background:radial-gradient(ellipse at 130% 108%,transparent 31%,#eaace724 31.2%,transparent 32%,#ffaee120 32.1%,transparent 46%,#ffd1f31a 46.1%,transparent 46.7%),
+ radial-gradient(ellipse at 100% 104%,#c04bb45c,transparent 54%),linear-gradient(158deg,#7c468257,transparent 45%,#554bb458),var(--nav)
+}
+[data-look=encore] .deskNav :is(.mod.on,.si.chosen){color:#fff;background:#ffffff21;box-shadow:inset 0 0 0 1px #ffffff32;border-radius:9px}
+[data-look=encore] :is(.groupbar b,:is(.mainHead,.qtop) h1,.period){color:var(--accent)}
+[data-look=encore] #app .taskscroll .taskrow .ttag{background:var(--side);color:var(--accent);border-radius:18px}
+[data-look=encore] #app .evt:not(.done,.sel){background:linear-gradient(130deg,color-mix(in srgb,var(--cc) 16%,var(--bg)),color-mix(in srgb,var(--cc) 7%,var(--side)));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--cc) 21%,transparent)}
+
+/* GitHub 配色只绘制在已有的导航、标题、按钮与分组上。 */
+:root[data-look=github]{
+ --control:6px;--event:5px;--tick:50%;--gh-action:#1f883d;--gh-hover:#1c8139;
+ --gh-control:#f6f8fa;--gh-tab:#fd8c73;--gh-count:#818b981f;--gh-sep:#d1d9e0b3;
+ --gh-selected:#ddf4ff;--gh-violet:#8250df;
+}
+:root[data-look=github][data-dark=yes]{
+ --gh-action:#238636;--gh-hover:#29903b;--gh-control:#212830;--gh-tab:#f78166;
+ --gh-count:#656c7633;--gh-sep:#3d444db3;--gh-selected:#388bfd1a;--gh-violet:#ab7df8;
+}
+[data-look=github] .deskNav{border-color:var(--gh-sep)}
+[data-look=github] .deskNav :is(.mod.on,.si.chosen){box-shadow:inset 3px 0 var(--accent);background:var(--gh-count)}
+[data-look=github] .deskNav :is(.mod.on,.si.chosen)>svg{color:var(--accent)}
+[data-look=github] .deskNav .sth{color:var(--navMuted)}
+[data-look=github] :is(:is(.mainHead,.qtop),.viewModes,.caltop){background:var(--nav);border-color:var(--line)}
+[data-look=github] #app .viewModes button[aria-pressed=true]:not(:disabled){color:var(--fg);border-color:var(--gh-tab)}
+[data-look=github] #app :is(.primary,:is(.newTask,.qadd,.cal-primary)){color:white;background:var(--gh-action);box-shadow:inset 0 0 0 1px #1f232824,inset 0 1px #ffffff20,0 1px 0 #1f23280a}
+[data-look=github] #app :is(.primary,:is(.newTask,.qadd,.cal-primary)):hover{background:var(--gh-hover);filter:none}
+[data-look=github] #app :is(:is(.mainHead,.qtop)>.ib,.qsort,.modep,.todaybtn){background:var(--gh-control);color:var(--fg);box-shadow:inset 0 0 0 1px var(--line)}
+[data-look=github] #app :is(:is(.mainHead,.qtop)>.ib,.qsort,.modep,.todaybtn):hover{background:var(--hover)}
+[data-look=github] :is(.countPill,.groupbar small){background:var(--gh-count);border-radius:20px;color:var(--fg);box-shadow:0 0 0 3px var(--gh-count)}
+[data-look=github] .gblock{position:relative}
+[data-look=github] .gblock:after{content:"";position:absolute;inset:-4px -10px 0;pointer-events:none;box-shadow:inset 0 0 0 1px var(--line);border-radius:6px}
+[data-look=github] .groupbar{background:var(--side);border-radius:3px 3px 0 0;box-shadow:0 0 0 3px var(--side),0 1px 0 3px var(--gh-sep)}
+[data-look=github] .groupbar:only-child{box-shadow:0 0 0 3px var(--side)}
+[data-look=github] .taskscroll .taskrow{border-radius:0}
+[data-look=github] .taskscroll .swipe+.swipe .taskrow:before{background:var(--gh-sep)}
+[data-look=github] .taskscroll .taskrow:hover{background-color:var(--side)}
+[data-look=github] .taskscroll .taskrow:is(:hover,:focus-visible) .rowtitle{color:var(--accent);text-decoration:underline}
+[data-look=github] .taskscroll .taskrow.picked{background:var(--gh-selected);box-shadow:inset 3px 0 var(--accent)}
+[data-look=github] #app .taskrow .ttag{background:color-mix(in srgb,var(--tc) 11%,var(--bg));color:color-mix(in srgb,var(--tc) 20%,var(--fg));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tc) 48%,var(--bg));border-radius:16px}
+[data-look=github] #app .taskrow .tick{border-color:var(--green);background:radial-gradient(circle,var(--green) 2px,transparent 2.5px)}
+[data-look=github] #app .taskrow.done .tick{border-color:var(--gh-violet);background:none;color:var(--gh-violet)}
+[data-look=github] .rd:hover{color:var(--accent);text-decoration:underline}
+[data-look=github] .addbar{color:var(--accent)}
+[data-look=github] :is(.qhead,.pv-colname,.datestrip,.allstrip,.detail .dhead){background:var(--side);box-shadow:inset 0 -1px var(--gh-sep)}
+[data-look=github] #app .evt:not(.sel,.done){box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--cc) 42%,transparent);background:color-mix(in srgb,var(--cc) 10%,var(--bg));color:var(--fg)}
+[data-look=github] #app .evt:not(.sel,.done) time{color:var(--muted)}
+[data-look=github] #app :is(.dhead.now .dn,.mini-grid .now i,.mcell.now .mday){background:var(--accent);color:var(--buttonInk)}
+[data-look=github] #app .card{background:var(--bg);box-shadow:0 0 0 1px var(--line);border-radius:6px}
+[data-look=github] #app .tabs .chosen{color:var(--accent);box-shadow:inset 0 2px var(--gh-tab)}

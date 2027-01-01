@@ -2,7 +2,7 @@
 
 同步实体以 (workspace_id, id) 为主键：同一份备份可以导入两个账号，实体 ID 只在工作区内唯一。
 """
-from sqlalchemy import JSON, Boolean, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import JSON, BigInteger, Boolean, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 Id = String(36)
@@ -15,6 +15,15 @@ class Base(DeclarativeBase):
 
 
 # —— 站点与身份 ——
+
+
+class RateWindow(Base):
+    """同站点所有进程共用的短期限流计数，键只保留摘要。"""
+
+    __tablename__ = "rate_windows"
+    key: Mapped[str] = mapped_column(Hash, primary_key=True)
+    hits: Mapped[list] = mapped_column(JSON)
+    expires_at: Mapped[int] = mapped_column(BigInteger, index=True)  # UTC 毫秒，供过期清理
 
 
 class SiteSetting(Base):
@@ -36,6 +45,8 @@ class User(Base):
     email_verified: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[str] = mapped_column(Ts)
     last_seen_at: Mapped[str | None] = mapped_column(Ts)
+    admin_factor_id: Mapped[str | None] = mapped_column(Id)  # 仅指向服务器私有文件，数据库不保存验证器密钥
+    admin_otp_counter: Mapped[int | None] = mapped_column(Integer)
 
 
 class Session(Base):
@@ -48,6 +59,22 @@ class Session(Base):
     created_at: Mapped[str] = mapped_column(Ts)
     expires_at: Mapped[str] = mapped_column(Ts)
     revoked_at: Mapped[str | None] = mapped_column(Ts)
+    admin_verified_at: Mapped[str | None] = mapped_column(Ts)
+    admin_confirmed_until: Mapped[str | None] = mapped_column(Ts)
+
+
+class SecurityEvent(Base):
+    """账号安全提醒只保存固定提示文案，不保留会话凭据、邮件地址和设备标识。"""
+
+    __tablename__ = "security_events"
+    id: Mapped[str] = mapped_column(Id, primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    kind: Mapped[str] = mapped_column(String(32))
+    title: Mapped[str] = mapped_column(String(80))
+    message: Mapped[str] = mapped_column(String(300))
+    created_at: Mapped[str] = mapped_column(Ts, index=True)
+    read_at: Mapped[str | None] = mapped_column(Ts)
+    __table_args__ = (Index("ix_security_events_user_time", "user_id", "created_at", "id"),)
 
 
 class Invite(Base):
@@ -108,12 +135,14 @@ class Task(Entity, Base):
     parent_id: Mapped[str | None] = mapped_column(Id)
     title: Mapped[str] = mapped_column(String(500))
     description: Mapped[str] = mapped_column(Text, default="")
+    images: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
     status: Mapped[str] = mapped_column(String(10))
     priority: Mapped[int] = mapped_column(Integer)
     progress: Mapped[int] = mapped_column(Integer)
     is_pinned: Mapped[bool] = mapped_column(Boolean)
     is_example: Mapped[bool] = mapped_column(Boolean)
     due_date: Mapped[str | None] = mapped_column(String(10))
+    end_date: Mapped[str | None] = mapped_column(String(10))
     start_time: Mapped[str | None] = mapped_column(String(5))
     end_time: Mapped[str | None] = mapped_column(String(5))
     timezone: Mapped[str] = mapped_column(String(64))

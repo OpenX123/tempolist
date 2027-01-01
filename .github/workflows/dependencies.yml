@@ -1,0 +1,37 @@
+name: Dependency policy
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '23 3 * * 1'
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  dependencies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: 验证发布检查的允许和拒绝条件
+        run: python3 -B -m unittest discover -s tests -p test_security_gate.py
+      - name: 安装已固定版本并校验摘要的 Trivy
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL --retry 3 -o trivy.tgz https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz
+          echo 'c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  trivy.tgz' | sha256sum --check -
+          mkdir trivy-bin
+          tar -xzf trivy.tgz -C trivy-bin trivy
+          echo "$RUNNER_TEMP/trivy-bin" >> "$GITHUB_PATH"
+      - name: 检查三份锁文件、构建环境、应用和配套镜像
+        env:
+          PUBLIC_URL: https://example.invalid
+          COMPOSE_FILE: compose.yaml:compose.postgres.yaml
+        run: |
+          # 仅用于解析测试配置，不启动数据库。
+          export POSTGRES_PASSWORD="$(openssl rand -hex 16)"
+          python3 deploy/security_gate.py --containers

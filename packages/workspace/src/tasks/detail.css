@@ -1,0 +1,71 @@
+.detail.det-shell {
+  --dpad:20px;
+  --dgap:calc(17px * var(--scale,1));
+  min-height:0;min-width:0;color:var(--fg);font-size:13px;
+}
+.det-bar,.det-foot,.det-title,.det-meta,.det-property,.det-heading,.det-property>span {
+  display:flex;align-items:center;min-width:0;
+}
+.det-bar,.det-foot {flex:none;gap:2px;height:55px;padding:0 13px 0 calc(var(--dpad) - 5px)}
+.det-space {flex:1}
+.det-bar .ib,.det-foot .ib,.det-heading .ib,.det-shell .clrow .ib {
+  color:var(--muted);width:30px;height:30px;border-radius:5px;
+}
+.det-bar .det-name,.det-foot .det-comment,.det-property button {
+  display:inline-flex;gap:6px;align-items:center;min-width:0;border-radius:5px;padding:6px 5px;text-align:left;
+}
+.det-shell :is(.det-name,.det-comment,.det-property button):hover:not(:disabled) {background:var(--hover)}
+.det-name svg,.det-foot .det-comment {color:var(--muted)}
+.det-bar .det-name {gap:8px;font-weight:500}
+.det-name i {width:11px;height:11px;background:var(--dc);border-radius:3px;flex:none}
+.det-shell .det-body {
+  flex:1;min-height:0;padding:7px var(--dpad) 20px;overflow-y:auto;overscroll-behavior:contain;
+  scrollbar-width:thin;scrollbar-color:var(--line) transparent;
+}
+.det-title {align-items:flex-start;gap:10px;margin-bottom:var(--dgap)}
+.det-shell textarea {padding:0;background:none;color:var(--fg);min-width:0;overflow-wrap:anywhere}
+.det-title #taskTitle {font-size:21px;line-height:1.4;letter-spacing:-.5px;font-weight:650;min-height:29px}
+.det-title .tick {border-radius:6px;border-width:1.6px;width:19px;height:19px;margin-top:5px}
+.det-title.done textarea,.det-shell .clrow.done input {color:var(--muted);text-decoration:line-through}
+.det-meta {flex-direction:column;align-items:stretch;gap:1px}
+.det-property {min-height:calc(31px * var(--scale,1));gap:4px}
+.det-property>span {width:83px;flex:none;gap:9px;color:var(--muted)}
+.det-property button {padding:5px 6px;max-width:calc(100% - 87px);font-variant-numeric:tabular-nums}
+.det-property button.empty {color:var(--faint,var(--muted))}
+.det-property i {display:flex}
+.det-tags {flex-wrap:wrap}
+.det-tag {
+  border-radius:4px;background:color-mix(in srgb,var(--tc) 14%,var(--bg));
+  color:color-mix(in srgb,var(--tc) 60%,var(--fg));padding:2px 7px;font-size:12px;line-height:17px;
+}
+.det-section {margin-top:var(--dgap);border-top:1px solid var(--line);padding-top:calc(var(--dgap) - 3px)}
+.det-heading {font-weight:600;gap:8px;min-height:24px;margin-bottom:7px}
+.det-heading .ib {width:25px;height:25px;margin-right:-4px}
+.det-description {position:relative}
+.det-description #taskNote {line-height:1.7;min-height:22px}
+.det-shell .det-heading .pbar {height:4px;width:49px;border-radius:4px;background:var(--line)}
+.det-heading .pbar:has(input) {width:min(45%,130px)}
+.det-heading .pbar div {border-radius:4px;background:var(--dc)}
+.det-frac {font-size:12px;line-height:1.4;font-weight:400;font-variant-numeric:tabular-nums;color:var(--muted)}
+.det-hint {margin:0 0 5px;color:var(--muted);font-size:12px;line-height:1.6}
+.det-shell .clrow,.det-shell .newcl {min-height:calc(31px * var(--scale,1))}
+.det-shell .clrow input,.det-shell .newcl input {min-height:26px}
+.det-shell .clrow .ib {width:24px;height:24px;margin-right:-5px}
+.det-foot {border-top:1px solid var(--line);height:51px;gap:4px}
+.det-foot .ib:last-child:hover {color:var(--red)}
+@media(max-width:760px) {
+  .detailsOverlay .detail.det-shell:not(.compactSheet) {
+    height:100%;max-height:100%;border-radius:0;box-shadow:none;
+    padding-top:var(--safe-top,0px);padding-bottom:var(--safe-bottom,0px)
+  }
+  .det-shell .det-foot {height:56px}
+  .det-bar {height:41px}
+  .det-shell .det-property>span {width:87px}
+  .det-shell .det-property,.det-shell .clrow,.det-shell .newcl {min-height:calc(38px * var(--scale,1))}
+  .det-shell :is(.det-bar,.det-foot,.det-heading,.clrow) .ib {width:36px;height:36px}
+}
+.det-bar .closeDetail {display:inline-flex}
+.det-shell .trashNotice {border-radius:6px;margin-bottom:16px}
+.det-description .taskImages .addImage {top:calc(var(--dgap) - 3px);border-radius:5px}
+.det-description .taskImages .addImage:hover {background:var(--hover)}
+.det-shell .clist {margin-top:0}

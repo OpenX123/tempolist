@@ -43,17 +43,41 @@ class _Data(BaseModel):
     updated_at: Moment
 
 
+IMAGE_LIMIT = 20_000_000
+
+
+class ImageRef(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: str = Field(pattern=r"^[0-9a-f]{64}$")
+    size: int = Field(strict=True, ge=1, le=IMAGE_LIMIT)
+    type: Literal["image/jpeg", "image/png", "image/webp", "image/gif", "image/heic", "image/heif"]
+
+
+def range_error(due: str | None, end: str | None, start_time: str | None, end_time: str | None) -> str | None:
+    if end and (not due or end <= due):
+        return "跨日任务的结束日期应晚于开始日期"
+    if start_time and not due:
+        return "有时刻的任务需要日期"
+    if end and start_time and not end_time:
+        return "跨日时段需要结束时间"
+    if end_time and (not start_time or (not end and end_time <= start_time)):
+        return "结束时间应晚于开始时间"
+    return None
+
+
 class TaskData(_Data):
     list_id: Id | None = None
     parent_id: Id | None = None
     title: Annotated[str, StringConstraints(max_length=500, pattern=re.compile(r"\S"))]
     description: str = Field(default="", max_length=50_000)
+    images: list[ImageRef] = Field(default_factory=list, max_length=30)
     status: Literal["todo", "done", "abandoned"] = "todo"
     priority: int = Field(default=0, ge=0, le=3, strict=True)
     progress: int = Field(default=0, ge=0, le=100, strict=True)
     is_pinned: StrictBool = False
     is_example: StrictBool = False
     due_date: Day | None = None
+    end_date: Day | None = None
     start_time: Clock | None = None
     end_time: Clock | None = None
     timezone: Annotated[str, AfterValidator(_zone)] = "Asia/Shanghai"
@@ -70,11 +94,15 @@ class TaskData(_Data):
     deleted_at: Moment | None = None
 
     @model_validator(mode="after")
+    def check_images(self):
+        if sum(image.size for image in self.images) > 200_000_000:
+            raise ValueError("每项任务的图片合计不能超过 200 MB")
+        return self
+
+    @model_validator(mode="after")
     def check_schedule(self):
-        if self.start_time and not self.due_date:
-            raise ValueError("有时刻的任务需要日期")
-        if self.end_time and not (self.start_time and self.end_time > self.start_time):
-            raise ValueError("结束时间应晚于开始时间")
+        if reason := range_error(self.due_date, self.end_date, self.start_time, self.end_time):
+            raise ValueError(reason)
         if self.remind_before is not None and not self.start_time:
             raise ValueError("提前提醒需要开始时刻")
         if self.remind_time and (not self.due_date or self.start_time):
@@ -141,7 +169,7 @@ ENTITIES: dict[str, tuple[type, type[_Data]]] = {
 EntityType = Literal["list", "tag", "filter", "task", "checklist", "comment", "history"]
 
 # 排期字段整组比较，避免把两端的日期和时刻拼成谁也没选过的排期。
-SCHEDULE = ("due_date", "start_time", "end_time", "timezone", "remind_before", "remind_time", "repeat", "repeat_anchor")
+SCHEDULE = ("due_date", "end_date", "start_time", "end_time", "timezone", "remind_before", "remind_time", "repeat", "repeat_anchor")
 # 这些字段由其他字段派生或只影响排序，直接取后到的值，不触发冲突。
 SOFT = {"updated_at", "completed_at", "progress", "sort_order", "reschedule_count", "series_id", "prev_id"}
 

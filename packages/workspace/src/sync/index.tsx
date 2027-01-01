@@ -1,3 +1,4 @@
+import { Loading } from '../Loading'
 import { RuleError, mergeChanges } from '@tempolist/domain'
 import type { EntityType, State } from '@tempolist/domain'
 import type { Repo, StoredConflict, SyncRepo } from '@tempolist/storage'
@@ -31,6 +32,7 @@ export function startSync(repo: Repo): () => void {
 const PHASES: Record<SyncStatus['phase'], string> = {
   local: '仅保存在此设备', idle: '已同步', syncing: '正在同步…', offline: '离线，联网后自动同步', expired: '登录已失效，请重新登录',
   disabled: '账号已停用，本机内容仍保留', upgrade: '当前版本过旧，请刷新或升级后继续同步',
+  insecure_server: '旧站点未使用 HTTPS，已暂停同步。本机内容已保留，请添加同域名的 HTTPS 地址重新登录',
   locked: '读不到系统中保存的登录凭据，同步已暂停，本机内容仍可使用',
 }
 
@@ -47,19 +49,15 @@ export function SyncButton() {
 /** 本机还没有任何内容时代替任务区显示。 */
 export function FirstLoad() {
   const phase = useApp((s) => s.sync.phase)
-  return (
-    <div className="empt" role="status">
-      <div><Icon name="cloud" size={34} /></div>
-      {phase === 'syncing' || phase === 'idle' ? '正在加载你的任务…' : phase === 'offline' ? '暂时连不上服务器，联网后会自动加载' : PHASES[phase]}
-    </div>
-  )
+  const message = phase === 'syncing' || phase === 'idle' ? undefined : phase === 'offline' ? '暂时连不上服务器，联网后会自动加载' : PHASES[phase]
+  return <Loading message={message}/>
 }
 
 /** 同步中心：状态、待发数量、冲突双方候选与选择。 */
 export function openSyncCenter(): void {
   openPanel(<SyncCenter />)
 }
-function SyncCenter() {
+export function SyncCenter({ details, change }: { details?: boolean; change?: (page: string) => void } = {}) {
   const { phase, pending, conflicts, last_synced_at } = useApp((s) => s.sync)
   const repo = useApp((s) => s.repo)
   const zone = useApp((s) => s.timezone)
@@ -79,6 +77,25 @@ function SyncCenter() {
     }
   }
   const last = last_synced_at && new Date(last_synced_at).toLocaleString('zh-CN', { timeZone: zone, month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+  if (change && (phase === 'idle' || phase === 'syncing' || phase === 'offline') && !details) return <>
+    <div className="st-account">
+      <span className="st-avatar"><Icon name={phase === 'syncing' ? 'refreshcw' : 'cloud'} size={21}/></span>
+      <div className="st-line" role="status">
+        <b>{phase === 'idle' && conflicts ? '有 ' + conflicts + ' 项需要确认' : PHASES[phase]}</b>
+        <small>{pending ? pending + ' 项待同步' : '没有待同步的改动'}{last && ' · 上次同步 ' + last}</small>
+      </div>
+      <button className="st-btn" disabled={phase === 'syncing'} onClick={() => engine?.syncNow()}>{phase === 'offline' ? '重新连接' : '立即同步'}</button>
+    </div>
+    {conflicts || list.length ? <>
+      <div className="st-section">需要确认</div>
+      <button className="st-item" onClick={() => change('解决同步冲突')}>
+        <span className="st-pic"><Icon name="cloud" size={17}/></span>
+        <span className="st-line">解决同步冲突<small>两份记录都会暂时保留。</small></span><Icon name="chevronright" size={15}/>
+      </button>
+    </> : phase === 'idle' && !pending && <div className="st-note"><Icon name="check" size={16}/>所有改动均已同步。</div>}
+    <div className="st-section">连接</div>
+    <div className="st-row"><div className="st-caption">离线使用<small>离线改动会保留在设备上，重新连接后继续同步。</small></div></div>
+  </>
   return (
     <div className="settings mcpPanel syncCenter">
       <h2>同步<IconButton icon="x" label="关闭" onClick={() => closePanel()} /></h2>
@@ -88,7 +105,9 @@ function SyncCenter() {
           <strong>{PHASES[phase]}</strong>
           <small>{phase === 'local' ? '登录账号后可在多台设备间同步' : `${pending ? `${pending} 项待同步` : '没有待同步的改动'}${last ? ` · 上次同步 ${last}` : ''}`}</small>
         </div>
-        {phase === 'expired' ? <div className="actions"><button className="primary" onClick={() => openAccounts()}>重新登录</button></div>
+        {phase === 'expired' || phase === 'insecure_server' ? <div className="actions">
+          <button className="primary" onClick={() => openAccounts(phase === 'insecure_server')}>{phase === 'expired' ? '重新登录' : '连接 HTTPS 站点'}</button>
+        </div>
           : phase !== 'local' && <IconButton icon="refreshcw" label="立即同步" size={18} data-busy={phase === 'syncing' || undefined} onClick={() => engine?.syncNow()} />}
       </div>
       {list.length > 0 && <h3>需要你确认（{list.length}）</h3>}
@@ -106,10 +125,11 @@ const REPEAT: Record<string, string> = { daily: '每天重复', weekdays: '每�
 const SHOWN: [string, string[], (row: Fields, s: State, today: string) => string][] = [
   ['名称', ['title', 'name'], (r) => String(r.title ?? r.name ?? '')],
   ['内容', ['body'], (r) => String(r.body ?? '')],
+  ['图片', ['images'], r => Array.isArray(r.images) ? r.images.map(i => i.id.slice(0, 8)).join('、') : ''],
   ['描述', ['description'], (r) => String(r.description ?? '')],
   ['状态', ['status'], (r) => STATUS[String(r.status)] ?? ''],
   ['勾选', ['is_done'], (r) => (r.is_done ? '已勾选' : '')],
-  ['日期与提醒', ['due_date', 'start_time', 'end_time', 'timezone', 'remind_before', 'remind_time', 'repeat', 'repeat_anchor'], (r, _, today) => (r.due_date
+  ['日期与提醒', ['due_date', 'end_date', 'start_time', 'end_time', 'timezone', 'remind_before', 'remind_time', 'repeat', 'repeat_anchor'], (r, _, today) => (r.due_date
     ? [
       scheduleLabel(r as never, today), REPEAT[String(r.repeat)],
       typeof r.remind_before === 'number' ? (r.remind_before ? `提前 ${r.remind_before} 分钟提醒` : '准时提醒') : r.remind_time && `${r.remind_time} 提醒`,

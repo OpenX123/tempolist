@@ -19,7 +19,7 @@ const { PanelHost, ToastHost } = await import('../src/ui')
 const TZ = 'Asia/Shanghai'
 const user = userEvent.setup()
 const info = (): WorkspaceInfo => ({
-  key: newId(), kind: 'account', workspace_id: 'w', timezone: TZ, created_at: '2026-12-25T00:00:00.000Z', server_url: 'http://sync.test', instance_id: 'i',
+  key: newId(), kind: 'account', workspace_id: 'w', timezone: TZ, created_at: '2026-12-25T00:00:00.000Z', server_url: 'https://sync.test', instance_id: 'i',
   site_name: '站点', user: { id: 'u', email: 'a@example.com', name: 'A', role: 'standard' }, token: 't', auth: 'ok', migrated_to: null,
 })
 const result = (operation_id: string, r: Partial<OpResult>): OpResult => ({ operation_id, status: 'conflict', seq: null, changes: [], conflicts: [], error: null, ...r })
@@ -148,6 +148,21 @@ it('ACC-05 切换后旧工作区的状态不写入新工作区', async () => {
   expect(useApp.getState().sync).toBe(before)
   stopA()
 })
+it('旧 HTTP 站点暂停联网，保留本机内容和待发操作', async () => {
+  const repo = await openRepo({ ...info(), server_url: 'http://sync.test' }) as SyncRepo
+  await repo.commit(createTask(await repo.load(), { title: '离线任务' }, TZ))
+  await activate(repo)
+  stop = startSync(repo)
+  render(<><SyncButton /><PanelHost /></>)
+  await screen.findByRole('button', { name: /HTTPS/ })
+  const center = await openCenter()
+  await user.click(center.getByRole('button', { name: '连接 HTTPS 站点' }))
+  await screen.findByLabelText('服务器地址')
+  expect(network).not.toHaveBeenCalled()
+  expect(await repo.pending()).toHaveLength(1)
+  expect(Object.values((await repo.load()).task)[0].title).toBe('离线任务')
+})
+
 it('SYN-10 恢复联网时立即重试，不等退避到期', async () => {
   const repo = await openRepo(info())
   await activate(repo)

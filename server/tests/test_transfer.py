@@ -416,7 +416,8 @@ async def test_cross_site_grant(make_user, http, app):  # IMP-06
 
 async def test_cross_site_rejects_expired_code_and_bad_source(make_user, http, app):  # IMP-06
     a = await make_user()
-    for bad in ("https://trial.example/path", "javascript:alert(1)", "https://user@trial.example", "trial.example", "https://trial.example?x=1"):
+    assert (await authorize(a, "http://localhost:5173")).status_code == 200
+    for bad in ("http://trial.example", "https://trial.example/path", "javascript:alert(1)", "https://user@trial.example", "trial.example", "https://trial.example?x=1"):
         assert (await authorize(a, bad)).status_code == 422, bad
     assert (await http.post("/api/v2/transfer/grants", json={"source": SOURCE, "challenge": CHALLENGE})).status_code == 401
     code = (await authorize(a)).json()["code"]
@@ -436,3 +437,18 @@ async def test_grant_stops_with_disabled_account(make_user, http, app):
     r = await http.post("/api/v2/imports", json={"id": str(uuid4()), "source_id": str(uuid4()),
                                                  "manifest": {"format_version": 1, "timezone": "Asia/Shanghai", "counts": {}}})
     assert r.status_code == 403
+
+
+async def test_cross_day_import_compatible(make_user):
+    user = await make_user()
+    legacy = item("task", title="旧任务", due_date="2026-12-31")
+    extended = item("task", title="跨年", due_date="2026-12-31", end_date="2027-01-01", start_time="23:45", end_time="00:15")
+    data = legacy["data"]
+    assert merge.item_digest(data) == merge.item_digest(data | {"end_date": None, "images": []})
+    assert merge.item_digest(data) != merge.item_digest(data | {"end_date": "2027-01-01"})
+    incoming = [legacy, extended]
+    job = await stage(user.client, incoming)
+    assert (await commit(user.client, job, incoming)).status_code == 200
+    records = await rows(user)
+    assert records["task", legacy["id"]]["end_date"] is None
+    assert records["task", extended["id"]]["end_date"] == "2027-01-01"

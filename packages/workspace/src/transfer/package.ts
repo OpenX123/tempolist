@@ -48,13 +48,20 @@ const criteria: Rule = (v) => {
 }
 
 /** 可迁移字段及取值，与 server/app/sync/schema.py 一致。导出只写这里列出的字段，导入遇到多余字段即拒绝。 */
+export function validImages(value: unknown): boolean {
+  return Array.isArray(value) && value.length <= 30 && value.every(i =>
+    record(i) && Object.keys(i).length === 3 && matches(/^[a-f0-9]{64}$/)(i.id)
+    && whole(1, 20_000_000)(i.size) && matches(/^image\/(jpeg|png|webp|gif|heic|heif)$/)(i.type)
+  ) && value.reduce((sum, i) => sum + i.size, 0) <= 200_000_000
+}
+
 export const FIELDS: { [K in EntityType]: Record<Exclude<keyof EntityMap[K], 'id' | 'version'>, Rule> } = {
   list: { name: text(100, 1), icon: text(16), color, sort_order: order, created_at: moment, updated_at: moment },
   tag: { name: text(100, 1), color, sort_order: order, created_at: moment, updated_at: moment },
   filter: { name: text(100, 1), criteria, sort_order: order, created_at: moment, updated_at: moment },
   task: {
-    list_id: maybe(id), parent_id: maybe(id), title: text(500, 1), description: text(50_000), status: oneOf('todo', 'done', 'abandoned'), priority: whole(0, 3),
-    progress: whole(0, 100), is_pinned: flag, is_example: flag, due_date: maybe(day), start_time: maybe(clock), end_time: maybe(clock), timezone: zone,
+    list_id: maybe(id), parent_id: maybe(id), title: text(500, 1), description: text(50_000), images: v => v === undefined || validImages(v), status: oneOf('todo', 'done', 'abandoned'), priority: whole(0, 3),
+    progress: whole(0, 100), is_pinned: flag, is_example: flag, due_date: maybe(day), end_date: v => v === undefined || maybe(day)(v), start_time: maybe(clock), end_time: maybe(clock), timezone: zone,
     remind_before: maybe(whole(0, 10_080)), remind_time: maybe(clock), repeat: maybe(oneOf('daily', 'weekdays', 'weekly', 'monthly', 'yearly')),
     repeat_anchor: maybe(day), series_id: maybe(id), prev_id: maybe(id), reschedule_count: whole(0, 2 ** 31 - 1),
     tag_ids: (v) => Array.isArray(v) && v.length <= 100 && v.every(id), sort_order: order, completed_at: maybe(moment), deleted_at: maybe(moment),
@@ -69,7 +76,8 @@ const NOUN: Record<EntityType, string> = { list: '清单', tag: '标签', filter
 /** 排期各字段之间的约束，返回有问题的字段。 */
 function schedule(d: Data): string | null {
   if (d.start_time && !d.due_date) return 'start_time'
-  if (d.end_time && !(d.start_time && d.end_time > d.start_time)) return 'end_time'
+  if (d.end_date && (!d.due_date || d.end_date <= d.due_date || (d.start_time && !d.end_time))) return 'end_date'
+  if (d.end_time && !(d.start_time && (d.end_date || d.end_time > d.start_time))) return 'end_time'
   if (d.remind_before !== null && !d.start_time) return 'remind_before'
   if (d.remind_time && (!d.due_date || d.start_time)) return 'remind_time'
   return d.repeat && !d.due_date ? 'repeat' : null
@@ -95,6 +103,10 @@ export function collect(s: State): Items {
       if ('task_id' in data && !s.task[data.task_id as string]) continue
       if (typeof data.name === 'string') data.name = data.name.trim()
       if (entity === 'task') {
+        if (data.end_date == null) delete data.end_date
+        if (Array.isArray(data.images) && data.images.length) {
+          data.images = data.images.map(({ id, type, size }) => ({ id, type, size }))
+        } else delete data.images
         if (!s.list[data.list_id as string]) data.list_id = null
         if (!s.task[data.parent_id as string]) data.parent_id = null
         data.tag_ids = [...new Set(data.tag_ids as string[])].filter((t) => s.tag[t]).sort(byText)

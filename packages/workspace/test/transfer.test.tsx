@@ -14,7 +14,7 @@ import { createInterface } from 'node:readline'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import { activate, deactivate, run, useApp } from '../src/store'
 import TransferConsent, { DataSettings, openMigration } from '../src/transfer'
-import { authorizeUrl, reset, useTransfer, workspaceSource } from '../src/transfer/engine'
+import { accountTarget, authorizeUrl, outlook, reset, useTransfer, workspaceSource } from '../src/transfer/engine'
 import { collect, pack, unpack } from '../src/transfer/package'
 import { PanelHost, ToastHost } from '../src/ui'
 
@@ -487,10 +487,23 @@ test('IMP-06 对不上的 state 和重复使用的授权码都不导入', async 
   expect(uploads()).toEqual([])
 })
 
+test('IMP-06 不向明文远端发起迁移授权', async () => {
+  const info = await localWith(local20())
+  await expect(authorizeUrl(workspaceSource(info), 'http://target.example', '目标站')).rejects.toThrow('HTTPS')
+})
+
+test('迁移目标与本机账号的站点不符时不使用账号令牌', async () => {
+  const target = accountTarget(await account())
+  cut = () => true
+  const before = sent.length
+  await expect(outlook({ ...target, server: 'https://other.example' }, new Map())).rejects.toMatchObject({ status: 401 })
+  expect(sent).toHaveLength(before)
+})
+
 test('IMP-06 来源地址无效时不给授权', async () => {
   const cloud = await account()
   await activate(await openRepo(cloud))
-  for (const bad of ['javascript:alert(1)', 'https://a.example/path', '']) {
+  for (const bad of ['javascript:alert(1)', 'http://a.example', 'https://a.example/path', '']) {
     history.replaceState(null, '', `/transfer/authorize?${new URLSearchParams({ source: bad, state: 's', challenge: 'c'.repeat(43) })}`)
     render(<TransferConsent />)
     expect(screen.getByRole('heading', { name: '迁移请求无效' })).toBeTruthy()

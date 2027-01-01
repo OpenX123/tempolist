@@ -11,7 +11,7 @@ from app.core.site import TOOLS_READ
 from app.core.util import now_iso
 from app.models import Credential, OAuthCode, OAuthToken
 
-from .test_mcp import configure, fresh_window, rpc, set_user, tools_of  # noqa: F401
+from .test_mcp import configure, rpc, set_user, tools_of
 
 VERIFIER = "v" * 64
 CHALLENGE = base64.urlsafe_b64encode(hashlib.sha256(VERIFIER.encode()).digest()).rstrip(b"=").decode()

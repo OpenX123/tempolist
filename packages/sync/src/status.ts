@@ -1,5 +1,5 @@
 export interface SyncStatus {
-  phase: 'local' | 'idle' | 'syncing' | 'offline' | 'expired' | 'disabled' | 'upgrade'
+  phase: 'local' | 'idle' | 'syncing' | 'offline' | 'expired' | 'disabled' | 'upgrade' | 'insecure_server'
     | 'locked' // 仅安装版：读不到系统安全存储中的登录凭据
   pending: number
   conflicts: number

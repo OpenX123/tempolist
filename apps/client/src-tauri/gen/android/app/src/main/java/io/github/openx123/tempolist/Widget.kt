@@ -42,6 +42,7 @@ private const val REFRESH = "refresh"
 private const val JOB = 1
 private const val PUSH = 2
 private const val EXPIRED = "登录已失效，请打开应用重新登录"
+private class InsecureServer : Exception()
 private const val EVERY = 15 * 60_000L // 系统允许的最短间隔
 private const val CHECK = "check"
 const val PRIORITY = "priority"
@@ -69,7 +70,7 @@ private fun RemoteViews.color(c: Context, view: Int, method: String, color: Int)
 
 /**
  * 桌面小组件的内容和刷新。内容由核心整份交来，格式见 store.rs 的 widget。应用不在时按游标向服务器补拉，只改这份内容，不碰本机数据库。
- * shortcut: 补拉走系统网络库，正式版不允许 http:// 明文，这类服务器只在打开应用时更新。需要时改由核心补拉。
+ * 补拉走系统网络库，与核心使用相同的站点限制。
  */
 object Widgets { // 持有本对象的锁时不能重画：系统会当场回调下面的 WidgetList，而它也要读内容
   private fun file(c: Context) = AtomicFile(File(c.filesDir, "widget.json"))
@@ -203,9 +204,28 @@ object Widgets { // 持有本对象的锁时不能重画：系统会当场回调
   /** 点了完成、还能反悔的任务，值为点的时刻。 */
   fun marks(c: Context): Map<String, Long> = JSONObject(prefs(c).getString("marks", "{}")!!).let { all -> all.keys().asSequence().associateWith { all.getLong(it) } }
   private fun setMarks(c: Context, marks: Map<String, Long>) = prefs(c).edit(commit = true) { putString("marks", JSONObject(marks).toString()) }
+  // 撤回期的 marks 只有这一份，且没有工作区标识。等它们写入数据库，再让核心检查待发队列。
+  private var leaving = false
+  @Synchronized fun beginLogout(c: Context): Boolean {
+    if (leaving || marks(c).isNotEmpty()) return false
+    leaving = true
+    return true
+  }
+  fun endLogout(c: Context, key: String, committed: Boolean) {
+    synchronized(this) {
+      leaving = false
+      if (!committed) return
+      // unsent 只来自 Native.complete 读出的 SQLite 待发副本，其他工作区的副本不动。
+      if (read(c)?.optString("ws") == key) file(c).delete()
+      val queue = prefs(c).getString("unsent", null)
+      if (queue != null && JSONObject(queue).optString("ws") == key) prefs(c).edit(commit = true) { remove("unsent") }
+    }
+    redraw(c)
+  }
   /** 先只做标记，过几秒没有反悔才真正完成。再点一次就是反悔。 */
   fun toggle(c: Context, id: String) {
     synchronized(this) {
+      if (leaving || read(c) == null) return
       val marks = marks(c)
       setMarks(c, if (id in marks) marks - id else marks + (id to System.currentTimeMillis()))
     }
@@ -264,8 +284,11 @@ object Widgets { // 持有本对象的锁时不能重画：系统会当场回调
   private fun request(c: Context, ws: String, path: String, body: String? = null): Pair<Int, String>? {
     val content = read(c)?.takeIf { it.optString("ws") == ws } ?: return null
     val server = content.text("server") ?: return null
+    val url = URL("${server.trimEnd('/')}/api/v2$path")
+    val local = url.protocol == "http" && url.host in listOf("localhost", "127.0.0.1", "[::1]")
+    if (url.userInfo != null || '\\' in server || (url.protocol != "https" && !local)) throw InsecureServer()
     val token = Secrets(c).get(ws) ?: return 401 to ""
-    val link = URL("${server.trimEnd('/')}/api/v2$path").openConnection() as HttpURLConnection
+    val link = url.openConnection() as HttpURLConnection
     try {
       link.connectTimeout = 8_000
       link.readTimeout = 8_000
@@ -297,6 +320,8 @@ object Widgets { // 持有本对象的锁时不能重画：系统会当场回调
         if (page.getLong("cursor") != after) merge(c, content, page)
         if (!page.getBoolean("has_more")) return "已更新"
       }
+    } catch (_: InsecureServer) {
+      return "请打开应用，使用 HTTPS 地址重新登录"
     } catch (e: Exception) {
       Log.w("tempolist", "小组件没有更新", e)
       return "连接不上服务器"

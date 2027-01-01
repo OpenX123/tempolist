@@ -15,10 +15,10 @@ class PageConvertor(StringConvertor):
 register_url_convertor("page", PageConvertor())
 router = APIRouter()
 
-# connect-src 放开 http(s)：同一客户端要能连接其他自部署服务器。
+# 个人清单可以切换 HTTPS 站点，管理后台只连接当前站点。
 CSP = "; ".join([
     "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:",
-    "connect-src 'self' https: http:", "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'",
+    "script-src-attr 'none'", "frame-src 'none'", "worker-src 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
 ])
 
 
@@ -38,5 +38,6 @@ async def page(path: str, request: Request):
             raise
         response = await files.get_response("index.html", request.scope)
     response.headers["Cache-Control"] = "public, max-age=31536000, immutable" if path.startswith("assets/") else "no-cache"
-    response.headers["Content-Security-Policy"] = CSP
+    connect = "'self'" if top == "admin" else "'self' https: http://localhost:* http://127.0.0.1:*"
+    response.headers["Content-Security-Policy"] = f"{CSP}; connect-src {connect}"
     return response

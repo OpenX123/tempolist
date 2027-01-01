@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { api, request, useGet, useSession } from '../api'
 import { LIMITS, ROLES, ROLE_LIMIT, time } from '../labels'
 import type { Limit, Role } from '../labels'
-import { Btn, CopyValue, Icon, ListPage, Modal, Options, Tag, toast } from '../ui'
+import { Btn, CopyValue, Icon, ListPage, Modal, Options, RecentTime, Tag, toast } from '../ui'
 import type { Filters, ListContext } from '../ui'
 import { InviteDialog } from './InviteDialog'
 
@@ -35,36 +35,33 @@ export function Users({ initial }: { initial: Filters }) {
       <ListPage<User>
         path="/users" initial={initial} extra={{ sort }}
         fields={[
-          { name: 'q', label: '用户账号', placeholder: '请输入邮箱、名称或编号' },
+          { name: 'q', label: '用户账号', placeholder: '搜索姓名、邮箱、编号' },
           { name: 'role', label: '用户角色', options: { ...ROLES, writer: 'MCP 可读写' } },
           { name: 'status', label: '状态', options: { active: '正常', disabled: '停用' } },
         ]}
         pickable={(u) => u.id !== me} pickLabel={(u) => u.email}
         aside={(ctx) => <RoleTree items={roles.data?.items ?? []} role={ctx.filters.role ?? ''} onPick={(role) => ctx.setFilters({ role })} />}
         bar={(ctx) => <>
-          <Btn icon="userplus" className="btn soft" onClick={() => ask({ kind: 'invite' }, ctx)}>邀请用户</Btn>
-          <Btn icon="pencil" className="btn mint" disabled={!ctx.picked.length} onClick={() => ask({ kind: 'role', users: ctx.picked }, ctx)}>
+          <Btn icon="plus" className="ad-btn invite ad-primary" onClick={() => ask({ kind: 'invite' }, ctx)}>邀请用户</Btn>
+          <Btn icon="pencil" disabled={!ctx.picked.length} onClick={() => ask({ kind: 'role', users: ctx.picked }, ctx)}>
             批量授权{ctx.picked.length > 0 && ` (${ctx.picked.length})`}
           </Btn>
-          <Btn icon="download" className="btn orange" disabled={!ctx.total} onClick={() => exportCsv(ctx.filters)}>导出</Btn>
+          <Btn icon="download" disabled={!ctx.total} onClick={() => exportCsv(ctx.filters)}>导出</Btn>
         </>}
         columns={(ctx) => [
-          { title: '用户编号', cell: (u) => <span title={u.id}>{u.id.slice(0, 8)}</span> },
-          { title: '用户账号', cell: (u) => u.email },
-          { title: '名称', cell: (u) => u.name },
-          { title: '角色', cell: (u) => <Tag>{ROLES[u.role]}</Tag> },
-          { title: 'MCP 权限上限', cell: (u) => LIMITS[u.mcp_limit] },
-          { title: '状态', cell: (u) => (u.role === 'disabled' ? <Tag tone="bad">停用</Tag> : <Tag tone="ok">正常</Tag>) },
+          { title: '用户', cell: u => <div className="ad-person" title={u.id}><span>{(u.name || u.email)[0]}</span><div>{u.name}<small>{u.email}</small></div></div> },
+          { title: '角色', cell: u => ROLES[u.role] },
+          { title: 'AI 权限', cell: u => <Tag tone={u.role !== 'disabled' && u.mcp_limit !== 'off' ? 'ok' : 'mute'}>{u.role === 'disabled' ? '暂停访问' : LIMITS[u.mcp_limit]}</Tag> },
           {
-            title: '最近访问', cell: (u) => time(u.last_seen_at) || '从未',
+            title: '最近访问', cell: (u) => u.last_seen_at ? <RecentTime value={u.last_seen_at} /> : '从未',
             head: <Btn className="" title="切换排序" onClick={() => setSort(sort.startsWith('-') ? 'last_seen_at' : '-last_seen_at')}>最近访问<Icon name={sort.startsWith('-') ? 'arrowdown' : 'arrowup'} size={13} /></Btn>,
           },
           {
             title: '操作', cell: (u) => <>
-              <Btn icon="eye" className="link" onClick={() => ask({ kind: 'detail', user: u }, ctx)}>详情</Btn>
+              <Btn className="ad-btn ad-link" onClick={() => ask({ kind: 'detail', user: u }, ctx)}>详情</Btn>
               {u.id !== me && <>
-                <Btn icon="pencil" className="link" onClick={() => ask({ kind: 'role', users: [u] }, ctx)}>修改</Btn>
-                <Btn icon="key" className="link" onClick={() => ask({ kind: 'reset', user: u }, ctx)}>重置密码</Btn>
+                <Btn className="ad-btn ad-link" onClick={() => ask({ kind: 'role', users: [u] }, ctx)}>修改</Btn>
+                <Btn className="ad-btn ad-link" onClick={() => ask({ kind: 'reset', user: u }, ctx)}>重置密码</Btn>
               </>}
             </>,
           },

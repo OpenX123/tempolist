@@ -3,14 +3,14 @@ import hashlib
 from base64 import urlsafe_b64encode
 from hmac import compare_digest
 from typing import Annotated, Literal
-from urllib.parse import urlsplit
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Path, Request
 from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import select, update
 
-from ..core.security import bearer, current, fail
+from ..core.config import secure_origin
+from ..core.security import bearer, current, fail, lock_identity
 from ..core.site import get_site
 from ..core.util import digest, new_secret, now_iso
 from ..models import TransferGrant, User, Workspace
@@ -147,11 +147,9 @@ class NewGrant(BaseModel):
 
 def _is_origin(value: str) -> bool:
     try:
-        u = urlsplit(value)
-        u.port  # 端口无效时抛 ValueError
+        return secure_origin(value) == value
     except ValueError:
         return False
-    return u.scheme in ("http", "https") and bool(u.hostname) and "@" not in u.netloc and value == f"{u.scheme}://{u.netloc}"
 
 
 @router.post("/transfer/grants")
@@ -160,6 +158,7 @@ async def grant(body: NewGrant, request: Request, me=Depends(current)):
         fail(422, "bad_source", "来源站点地址无效")
     code = new_secret("tc_")
     async with request.app.state.db.write() as s:
+        await lock_identity(s, me)
         s.add(TransferGrant(id=str(uuid4()), user_id=me.user.id, source_origin=body.source, challenge=body.challenge,
                             code_hash=digest(code), created_at=now_iso(), expires_at=now_iso(minutes=CODE_MINUTES)))
     return {"code": code}

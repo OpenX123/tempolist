@@ -109,10 +109,12 @@ export const TaskRow = memo(function TaskRow({ task, card = false }: { task: Tas
 
   const day = task.due_date
   const when = !day ? '' : (day === today && task.start_time ? task.start_time : dateLabel(day, today) + (task.start_time ? ` ${task.start_time}` : ''))
-    + ((quad || card) && task.end_time ? ` - ${task.end_time}` : '')
-  const whenClass = `rd ${day && day < today ? 'late' : day && day > today ? 'later' : ''}`
+    + (task.end_date ? ' – ' + dateLabel(task.end_date, today) + (task.end_time ? ' ' + task.end_time : '') : '')
+    + (!task.end_date && (quad || card) && task.end_time ? ` - ${task.end_time}` : '')
+  const whenClass = `rd ${day && (task.end_date ?? day) < today ? 'late' : day && day > today ? 'later' : ''}`
   const meta = (
     <span className="meta">
+      {!!task.images?.length && <Icon name="image" size={14} />}
       {ratio ? <><Icon name="listchecks" size={14} /><span>{ratio}</span></> : task.description && <Icon name="alignleft" size={14} />}
       {task.repeat && <span role="img" aria-label="重复"><Icon name="repeat" size={13} /></span>}
       {(task.remind_before !== null || task.remind_time) && <span role="img" aria-label="有提醒"><Icon name="alarmclock" size={13} /></span>}
@@ -141,18 +143,21 @@ export const TaskRow = memo(function TaskRow({ task, card = false }: { task: Tas
         onContextMenu={(e) => { e.preventDefault(); if (!mobile) openTaskMenu(task.id, new DOMRect(e.clientX, e.clientY, 0, 0)) }}>
         {batch ? <span className={`selround ${picked ? 'yes' : ''}`}>{picked && <Icon name="check" size={14} />}</span> : <Tick task={task} />}
         <div className="rowcontent">
-          <div className="rowtitle">{task.is_pinned && <Icon name="pin" size={13} />}<span className="thin">{task.title}</span>{!mobile && !card && meta}</div>
+          <div className="rowtitle">{task.is_pinned && <Icon name="pin" size={13} />}<span className="thin">{task.title}</span>{!quad && !!task.priority && <span className={`rowFlag p${task.priority}`}><Icon name="flag" size={13} /></span>}</div>
           {note && <p className="thin">{task.description}</p>}
         </div>
         <div className="rowright">
+          {!card && meta}
           {(!mobile || card) && showList && list && <span className="listname">{list.name}</span>}
-          {(!mobile || card) && task.tag_ids.map((id) => tags[id] && (
+          {task.tag_ids.map((id) => tags[id] && (
             <span key={id} className="ttag" style={{ '--tc': tags[id].color } as CSSProperties}>{tags[id].name}</span>
           ))}
           <div className="rowdt">
+            {quad && <span className="qorigin thin">{list?.name ?? '收集箱'}</span>}
+            {quad && !when && <button type="button" className="rd" onClick={(e) => { e.stopPropagation(); editDate(task, e.currentTarget) }}>无日期</button>}
             {when && (batch || task.deleted_at ? <span className={whenClass}>{when}</span>
               : <button type="button" className={whenClass} onClick={(e) => { e.stopPropagation(); editDate(task, e.currentTarget) }}>{when}</button>)}
-            {(mobile || card) && meta}
+            {card && meta}
           </div>
         </div>
         {!mobile && !batch && (

@@ -23,6 +23,9 @@ def clean(entity: str, data: dict) -> dict:
 
 
 def item_digest(data: dict) -> str:
+    # v1 个人备份缺少的可选字段与空值等价。非空图片和结束日期必须参与摘要。
+    if data.get("images") == [] or ("end_date" in data and data["end_date"] is None):
+        data = {k: v for k, v in data.items() if not ((k == "images" and v == []) or (k == "end_date" and v is None))}
     return digest(canonical(data))
 
 

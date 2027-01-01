@@ -4,6 +4,7 @@ set -euo pipefail
 apk=${1:?Pass a signed APK}
 tools=${BUILD_TOOLS:-${ANDROID_HOME:-$HOME/Library/Android/sdk}/build-tools/36.0.0}
 dir=$(cd "$(dirname "$0")" && pwd)
+python3 "$dir/security_gate.py"
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 cp "$apk" "$stage/tempolist.apk"

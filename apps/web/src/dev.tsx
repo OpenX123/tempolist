@@ -6,4 +6,9 @@ import { memoryRepo, seed } from '../../../packages/workspace/src/dev'
 import { activate } from '../../../packages/workspace/src/store'
 
 await activate(memoryRepo(new URLSearchParams(location.search).has('empty') ? undefined : seed()))
-createRoot(document.getElementById('root')!).render(<Workspace />)
+import { useTheme } from '../../../packages/workspace/src/settings/theme'
+function Preview() {
+  useTheme()
+  return <Workspace />
+}
+createRoot(document.getElementById('root')!).render(<Preview />)

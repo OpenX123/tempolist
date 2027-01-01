@@ -4,6 +4,7 @@
 """
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
+from datetime import date, timedelta
 
 from pydantic import ValidationError
 from sqlalchemy import func, select, text, update
@@ -22,6 +23,17 @@ class OpError(Exception):
         super().__init__(message or status)
         self.status, self.conflicts = status, list(conflicts)
         self.error = {"code": code, "message": message} if code else None
+
+
+def shifted_end(task: Task, due: str | None, extra_days: int = 0) -> str | None:
+    """以当地自然日平移跨日时段，不按 UTC 小时数换算。"""
+    if not task.end_date or due is None:
+        return None
+    try:
+        days = (date.fromisoformat(task.end_date) - date.fromisoformat(task.due_date)).days + extra_days
+        return (date.fromisoformat(due) + timedelta(days=days)).isoformat() if days else None
+    except (ValueError, TypeError, OverflowError):
+        raise OpError("rejected", code="range", message="日期无效或结束日期超出范围") from None
 
 
 def to_dict(row) -> dict:
@@ -204,6 +216,9 @@ async def _mutate(tx: Tx, m: Mutation, settled, skipped) -> Conflict | None:
         clash = _clashing(patch, m.base, current)
         if clash:
             return Conflict(entity=m.entity, id=m.id, reason="field", fields=clash, current=current)
+    if m.entity == "task" and "due_date" in patch and "end_date" not in patch:
+        # 旧版客户端不发送结束日期，不能把原来的跨日任务截成同日。
+        patch["end_date"] = shifted_end(row, patch["due_date"])
     if "tag_ids" in patch:
         added, removed = set(patch["tag_ids"]) - set(m.base["tag_ids"]), set(m.base["tag_ids"]) - set(patch["tag_ids"])
         patch["tag_ids"] = sorted(set(current["tag_ids"]) - removed | added)
@@ -226,7 +241,11 @@ def _clashing(patch: dict, base: dict, current: dict) -> list[str]:
         if not same(current[key], base[key]) and not same(current[key], patch[key]):
             clash.append(key)
     group = [k for k in SCHEDULE if k in patch]
-    if any(current[k] != base[k] for k in group) and any(current[k] != patch[k] for k in group):
+    # 旧端排期基线不包含结束日期，落后时不能把另一端的跨度拼到本次排期上。
+    changed = any(current[k] != base[k] for k in group)
+    if group and current.get("end_date") and "end_date" not in base:
+        changed = True
+    if changed and any(current[k] != patch[k] for k in group):
         clash += group
     return sorted(clash)
 

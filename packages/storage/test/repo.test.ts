@@ -5,7 +5,7 @@ import {
 import type { Change, Mutation, OpResult, ServerConflict, State, Task } from '@tempolist/domain'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  accountKey, createLocalWorkspace, deviceId, getActiveKey, listWorkspaces, openRepo, saveWorkspace, setActiveKey, setAuth,
+  accountKey, createLocalWorkspace, deviceId, getActiveKey, listWorkspaces, logoutWorkspace, openRepo, saveWorkspace, setActiveKey, setAuth,
 } from '@tempolist/storage'
 import type { SyncRepo, WorkspaceInfo } from '@tempolist/storage'
 
@@ -46,6 +46,60 @@ describe('工作区注册库', () => {
     await setActiveKey(info.key)
     expect(await getActiveKey()).toBe('i/u/w')
     expect(await deviceId()).toBe(await deviceId())
+  })
+  it('主动退出锁定本机副本，旧窗口不能再提交，重新登录找回待传内容', async () => {
+    const info = account()
+    await saveWorkspace(info)
+    const repo = await open(info)
+    const [{ id }] = await run(repo, (s) => createTask(s, { title: '离线编辑' }, TZ))
+    await expect(logoutWorkspace(info, true)).rejects.toThrow(/未同步/)
+    expect((await listWorkspaces()).find(w => w.key === info.key)?.token).toBe(info.token)
+    await logoutWorkspace(info, false)
+    const locked = (await listWorkspaces()).find(w => w.key === info.key)!
+    expect(locked).toMatchObject({ token: null, auth: 'locked' })
+    await expect(open(locked)).rejects.toThrow(/登录/)
+    await expect(open(info)).rejects.toThrow(/登录/)
+    await expect(repo.load()).rejects.toThrow(/登录/)
+    await expect(repo.pending()).rejects.toThrow(/登录/)
+    await expect(repo.conflicts()).rejects.toThrow(/登录/)
+    await expect(repo.getMeta('prefs')).rejects.toThrow(/登录/)
+    await expect(run(repo, s => createTask(s, { title: '迟到的操作' }, TZ))).rejects.toThrow()
+    const next = { ...info, token: 'new' }
+    await saveWorkspace(next)
+    const again = await open(next)
+    expect(await task(again, id)).toMatchObject({ title: '离线编辑' })
+    expect(await again.pending()).toHaveLength(1)
+    await expect(logoutWorkspace(info, true)).rejects.toThrow(/登录/)
+    expect((await listWorkspaces()).find(w => w.key === info.key)?.token).toBe('new')
+  })
+  it('明确清除时只移除当前账号的已同步内容，重新登录后等待新快照', async () => {
+    const info = account(), other = account()
+    await saveWorkspace(info)
+    await saveWorkspace(other)
+    const { id, repo } = await synced({ title: '保密' }, info)
+    await repo.setMeta('prefs', { theme: 'dark' })
+    await setActiveKey(info.key)
+    await logoutWorkspace(info, true)
+    expect(await getActiveKey()).toBeNull()
+    expect((await listWorkspaces()).some(w => w.key === info.key)).toBe(false)
+    expect((await listWorkspaces()).some(w => w.key === other.key)).toBe(true)
+    await expect(repo.replaceSnapshot([], 5)).rejects.toThrow()
+    await saveWorkspace(info)
+    const again = await open(info)
+    expect(await task(again, id)).toBeUndefined()
+    expect(await again.getMeta('prefs')).toBeUndefined()
+    expect(await again.getMeta('cursor')).toBeUndefined()
+    await setActiveKey(null)
+  })
+  it('未处理冲突不能清除', async () => {
+    const info = account()
+    await saveWorkspace(info)
+    const { id, repo } = await synced({ title: '服务器' }, info)
+    await run(repo, s => updateTask(s, id, { title: '本机' }))
+    await repo.setAside(result(await op(repo), { status: 'conflict', conflicts: [clash({ id, fields: ['title'] })] }))
+    expect(await repo.counts()).toEqual({ pending: 0, conflicts: 1 })
+    await expect(logoutWorkspace(info, true)).rejects.toThrow(/冲突/)
+    expect(await repo.conflicts()).toHaveLength(1)
   })
   it('旧令牌的失效不影响重新登录后的身份', async () => {
     const info = account()

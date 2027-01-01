@@ -6,6 +6,7 @@ import os
 import shutil
 import sqlite3
 from collections import Counter
+from collections.abc import Callable
 from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -39,10 +40,10 @@ async def backup(url: str, out: Path):
     out = Path(out)
     if out.exists():
         raise Refused(f"{out} 已存在，不覆盖原有备份")
-    part = out.with_name(out.name + ".part")
-    part.unlink(missing_ok=True)
-    os.close(os.open(part, os.O_CREAT | os.O_EXCL, 0o600))
-    try:
+    # 临时库独占目录，避免并发任务互删中间产物。硬链接发布时也不覆盖同名文件。
+    with TemporaryDirectory(dir=out.parent) as d:
+        part = Path(d) / "snapshot.db"
+        part.touch(mode=0o600)
         if url.startswith("sqlite"):
             await _open(url).dispose()
             # 在线备份接口读到的是含 WAL 的已提交内容，直接复制 .db 文件会漏掉它们。
@@ -54,18 +55,34 @@ async def backup(url: str, out: Path):
             c.execute("PRAGMA journal_mode=DELETE")
             if c.execute("PRAGMA integrity_check").fetchone() != ("ok",):
                 raise Refused("备份文件完整性检查未通过")
-        part.rename(out)
-    finally:
-        part.unlink(missing_ok=True)
+        publish(part, out)
 
 
-async def restore(path: Path, url: str):
+def publish(part: Path, out: Path):
+    try:
+        os.link(part, out)
+    except FileExistsError:
+        raise Refused(f"{out} 已存在，不覆盖原有备份") from None
+
+
+async def restore(path: Path, url: str, *, install_images: Callable[[], None] | None = None):
     if not Path(path).is_file():
         raise Refused(f"{path} 不存在")
     # 打开数据库会改写文件头，复制一份再读，保持备份原样。
     with TemporaryDirectory() as d:
         temp = shutil.copy(path, Path(d) / "backup.db")
-        await copy(f"sqlite+aiosqlite:///{temp}", url)
+        source = f"sqlite+aiosqlite:///{temp}"
+        db = Database(source)
+        try:
+            async with db.read() as s:
+                version = await _version(s)
+            # 只升级已知旧版备份的临时副本，不修改原件和目标库。
+            if version in {"0001", "0002", "0003", "0004", "0005"}:
+                async with db.engine.begin() as conn:
+                    await conn.run_sync(_upgrade)
+        finally:
+            await db.dispose()
+        await copy(source, url, install_images=install_images)
 
 
 def _upgrade(conn):
@@ -80,10 +97,19 @@ async def _version(s) -> str | None:
     return (await s.execute(text("SELECT version_num FROM alembic_version"))).scalar_one_or_none()
 
 
-async def copy(source: str, target: str):
+async def copy(source: str, target: str, *, install_images: Callable[[], None] | None = None):
     """把来源的全部表复制到空目标。目标还没有任何表时先建结构。整个写入是一个事务，失败不留半成品。"""
     src, dst = _open(source), Database(target)
     try:
+        if dst.sqlite:
+            # SQLite 自动建库会继承调用者宽松的 umask。只预建新库，不改动已有文件权限。
+            filename = make_url(target).database
+            if filename and filename != ":memory:":
+                path = Path(filename)
+                if path.is_symlink():
+                    raise Refused("目标数据库不能是符号链接")
+                if not path.exists():
+                    path.touch(mode=0o600, exist_ok=False)
         async with dst.engine.begin() as conn:
             if not await conn.run_sync(lambda c: inspect(c).get_table_names()):
                 await conn.run_sync(_upgrade)
@@ -102,6 +128,9 @@ async def copy(source: str, target: str):
                     # 显式写入主键不会推进 PostgreSQL 的序列，不校正的话下一次插入会撞主键。
                     top = select(func.coalesce(func.max(serial), 0) + 1).scalar_subquery()
                     await b.execute(select(func.setval(func.pg_get_serial_sequence(t.name, serial.name), top, False)))
+            # 在确认目标库为空且所有记录可写之后恢复原图。失败时回滚本次数据写入。
+            if install_images:
+                install_images()
     finally:
         await src.dispose()
         await dst.dispose()

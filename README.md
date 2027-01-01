@@ -12,16 +12,16 @@ Android 7.0 及以上，支持 ARM64。安装后打开一次应用，长按桌�
 
 ## 部署
 
-需要 Docker 和一个域名。
+准备 Docker Compose、Python 3.9 及以上版本、[Trivy](deploy/README.md#发布前依赖检查) 和一个域名。
 
 ```sh
 cd deploy
 cp .env.example .env   # 填写 PUBLIC_URL
-docker compose up -d --build
+python3 security_gate.py --deploy
 docker compose logs app   # 取得初始化码，打开网站完成设置
 ```
 
-使用 PostgreSQL、备份恢复、更换数据库与回退，见 [deploy/README.md](deploy/README.md)。
+新建和升级后的管理员都需要先在服务器上[绑定验证器](deploy/README.md#管理员首次登录和升级)，才能进入 `/admin/`。普通清单登录不受影响。公网部署请使用 HTTPS。使用 PostgreSQL、备份恢复、更换数据库与回退，见 [部署与运维](deploy/README.md)。
 
 ## 开发
 

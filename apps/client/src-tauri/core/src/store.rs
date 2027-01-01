@@ -130,11 +130,40 @@ impl Store {
         self.run("INSERT INTO workspaces VALUES (?, ?) ON CONFLICT DO UPDATE SET data = excluded.data", [&info.key, &data])?;
         self.hand_over(false)
     }
+    /// 退出时撤销该账号的提醒和活动状态。清除与检查待发队列、冲突表在同一事务内。
+    pub fn logout(&mut self, ws: &str, clear: bool) -> Res<()> {
+        let active = self.active.as_deref() == Some(ws);
+        self.tx(|s| {
+            let Some(mut info) = s.registered(ws)?.filter(|w| w.kind == "account" && w.auth != "locked")
+                else { return Err(fail("locked", "该工作区已锁定，请重新登录")) };
+            if clear {
+                if s.counts(ws)? != (0, 0) {
+                    return Err(fail("unsynced", "仍有未同步内容或未处理冲突，不能清除。可先退出并保留本机内容"))
+                }
+                for table in ["rows", "outbox", "conflicts", "meta"] {
+                    s.run(&format!("DELETE FROM {table} WHERE ws = ?"), [ws])?;
+                }
+                s.run("DELETE FROM workspaces WHERE key = ?", [ws])?;
+            } else {
+                info.auth = "locked".into();
+                s.run("UPDATE workspaces SET data = ? WHERE key = ?", [serde_json::to_string(&info)?, ws.to_string()])?;
+            }
+            s.run("DELETE FROM reminders WHERE ws = ?", [ws])?;
+            if active { s.set_meta("", "active", &Value::Null)? }
+            Ok(())
+        })?;
+        if active { self.active = None }
+        self.infos.remove(ws);
+        self.repos.remove(ws);
+        self.hand_over(true)
+    }
     pub fn info(&self, ws: &str) -> Res<Info> {
-        match self.infos.get(ws) {
-            Some(info) => Ok(info.clone()),
-            None => self.registered(ws)?.ok_or_else(|| fail("missing", "没有这个工作区")),
-        }
+        let info = match self.infos.get(ws) {
+            Some(info) => info.clone(),
+            None => self.registered(ws)?.ok_or_else(|| fail("missing", "没有这个工作区"))?,
+        };
+        if info.auth == "locked" { return Err(fail("locked", "该工作区已锁定，请重新登录")) }
+        Ok(info)
     }
     /// 界面同一时间只使用一个工作区。换掉后，之前那个停在当时的内容和提醒计划上。
     pub fn activate(&mut self, key: Option<String>) -> Res<()> {
@@ -159,6 +188,10 @@ impl Store {
 
     pub fn open_repo(&mut self, info: Info) -> Res<Value> {
         let ws = info.key.clone();
+        if info.auth == "locked" || (info.kind == "account" && info.auth != "ok" && info.token.is_none())
+            || self.registered(&ws)?.is_some_and(|w| w.auth == "locked") {
+            return Err(fail("locked", "该工作区已锁定，请重新登录"))
+        }
         self.infos.insert(ws.clone(), info);
         let r = self.take(&ws)?;
         let out = json!({ "state": r.view.json(), "rev": self.rev });
@@ -414,12 +447,13 @@ impl Store {
         if let Some(ws) = self.active.clone() { self.tx(|s| s.rebuild_plan(&ws))? }
         self.hand_over(true)
     }
-    /// 合并本机全部工作区的计划。已退出登录的账号也在内，是否应清除尚未确定（规范 O-03）。
+    /// 切换工作区保留提醒，主动退出后不再展示该账号的计划。
     fn hand_over(&mut self, always: bool) -> Res<()> {
         let now = now_ms();
         let mut stmt = self.conn.prepare_cached("SELECT r.ws, r.task_id, r.at,
               CASE WHEN r.ws = ?1 OR json_extract(p.value, '$.notifyInactiveContent') THEN r.title ELSE '你有一条提醒' END
             FROM reminders r JOIN workspaces w ON w.key = r.ws AND json_extract(w.data, '$.migrated_to') IS NULL
+              AND json_extract(w.data, '$.auth') NOT IN ('locked', 'expired')
             LEFT JOIN meta p ON p.ws = r.ws AND p.key = 'prefs' WHERE r.at >= ?2 ORDER BY r.at, r.ws, r.task_id")?;
         let all = stmt.query_map(params![self.active, now - GRACE], |r| {
             let (workspace, task_id, at): (String, String, i64) = (r.get(0)?, r.get(1)?, r.get(2)?);
@@ -444,6 +478,7 @@ impl Store {
         let Some(ws) = self.active.clone() else { return Ok(Value::Null) };
         let Some(info) = self.registered(&ws)? else { return Ok(Value::Null) };
         let account = info.kind == "account";
+        if account && info.auth != "ok" { return Ok(Value::Null) }
         // 与 packages/workspace/src/store.ts 的 zoneOf 一致
         let chosen = self.meta(&ws, "prefs")?.and_then(|p| p["timezone"].as_str().map(String::from));
         let zone = match chosen {

@@ -7,7 +7,7 @@ import Dexie from 'dexie'
 import type { Table } from 'dexie'
 import { joins, reapply, rowOf, rowsOf, split } from './conflicts'
 import type { OutboxItem, StoredConflict, SyncRepo, WorkspaceInfo } from './index'
-import { listWorkspaces } from './registry'
+import { endSession, getWorkspace } from './registry'
 
 const MAX_MUTATIONS = 2000 // 与服务端单次操作的上限一致
 type Row = Pick<Change, 'entity' | 'id' | 'data'>
@@ -38,12 +38,49 @@ function diff(from: State, to: State): Change[] {
   return out
 }
 
-export async function openRepo(info: WorkspaceInfo): Promise<SyncRepo> {
-  const db = new Dexie(`tempolist:${info.key}`) as Db
+function workspaceDb(key: string): Db {
+  const db = new Dexie(`tempolist:${key}`) as Db
   db.version(1).stores({ rows: '[entity+id]', outbox: '++n, operation_id', conflicts: 'id', meta: 'key' })
-  const repo = new WorkspaceRepo(info, db)
-  await repo.reload()
-  return repo
+  return db
+}
+
+const locked = () => new RuleError('locked', '该工作区已锁定，请重新登录')
+
+export async function logoutWorkspace(info: WorkspaceInfo, clear: boolean): Promise<void> {
+  await endSession(info, clear, async () => {
+    const db = workspaceDb(info.key)
+    try {
+      await db.transaction('rw', db.tables, async () => {
+        if (clear) {
+          if (await db.outbox.filter(o => o.seq === null).count() || await db.conflicts.count()) {
+            throw new RuleError('unsynced', '仍有未同步内容或未处理冲突，不能清除。可先退出并保留本机内容')
+          }
+          for (const table of db.tables) await table.clear()
+        }
+        // 已打开的库仍可能在写入。每次退出都换标记，后续重新登录也不能让旧窗口恢复写入。
+        await db.meta.put({ key: 'logout', value: newId() })
+      })
+    } finally {
+      db.close()
+    }
+  })
+}
+
+export async function openRepo(info: WorkspaceInfo): Promise<SyncRepo> {
+  const db = workspaceDb(info.key)
+  try {
+    const mark = (await db.meta.get('logout'))?.value
+    if (info.kind === 'account') {
+      const saved = await getWorkspace(info.key)
+      if (!info.token || (saved ? saved.token !== info.token || saved.server_url !== info.server_url : mark)) throw locked()
+    }
+    const repo = new WorkspaceRepo(info, db, mark)
+    try { await repo.reload() } catch (e) { repo.close(); throw e }
+    return repo
+  } catch (e) {
+    db.close()
+    throw e
+  }
 }
 
 class WorkspaceRepo implements SyncRepo {
@@ -51,12 +88,13 @@ class WorkspaceRepo implements SyncRepo {
   private view = emptyState()
   private listeners = new Set<(changes: Change[]) => void>()
   private queueListeners = new Set<() => void>()
-  private channel: BroadcastChannel
+  private channel?: BroadcastChannel
   private tail: Promise<unknown> = Promise.resolve()
   private stale = false
 
-  constructor(readonly info: WorkspaceInfo, private db: Db) {
-    this.channel = new BroadcastChannel(db.name)
+  constructor(readonly info: WorkspaceInfo, private db: Db, private mark: unknown) {
+    // 部分隐私模式允许 IndexedDB，但拒绝跨标签广播。
+    try { this.channel = new BroadcastChannel(db.name) } catch { return }
     // shortcut: 其他标签页写入后整库重读，不传增量。单工作区超过数万条、多标签页同时编辑变慢时再改。
     this.channel.onmessage = () => {
       if (this.stale) return
@@ -71,8 +109,14 @@ class WorkspaceRepo implements SyncRepo {
     this.tail = run.catch(() => {})
     return run
   }
+  private async checkSession() {
+    if (this.info.kind === 'account' && (await this.db.meta.get('logout'))?.value !== this.mark) throw locked()
+  }
   async reload(): Promise<void> {
-    const [rows, outbox] = await this.db.transaction('r', this.db.rows, this.db.outbox, () => Promise.all([this.db.rows.toArray(), this.db.outbox.toArray()]))
+    const [rows, outbox] = await this.db.transaction('r', this.db.rows, this.db.outbox, this.db.meta, async () => {
+      await this.checkSession()
+      return Promise.all([this.db.rows.toArray(), this.db.outbox.toArray()])
+    })
     this.refresh(toState(rows), outbox)
   }
   private refresh(base: State, outbox: OutboxItem[]): void {
@@ -86,21 +130,22 @@ class WorkspaceRepo implements SyncRepo {
     this.queueListeners.forEach((l) => l())
   }
   private announce(): void {
-    this.channel.postMessage(null)
+    this.channel?.postMessage(null)
     this.heard()
   }
 
-  async load(): Promise<State> { return this.view }
+  async load(): Promise<State> { await this.checkSession(); return this.view }
 
   commit(mutations: Mutation[]): Promise<Change[]> {
     return this.exclusive(async () => {
       const account = this.info.kind === 'account'
       if (account && mutations.length > MAX_MUTATIONS) throw new RuleError('too_many', '一次改动的内容太多，请分批操作')
       // 迁移可能是在另一个标签页完成的，本页手里的 info 还是旧的，以注册库为准。
-      if (!account && (await listWorkspaces()).find((w) => w.key === this.info.key)?.migrated_to) {
+      if (!account && (await getWorkspace(this.info.key))?.migrated_to) {
         throw new RuleError('migrated', '这个工作区已迁入账号，请刷新页面后在账号工作区中编辑')
       }
-      const changes = await this.db.transaction('rw', this.db.rows, this.db.outbox, async () => {
+      const changes = await this.db.transaction('rw', this.db.rows, this.db.outbox, this.db.meta, async () => {
+        await this.checkSession()
         if (account) {
           await this.enqueue(mutations)
           return applyLocal(this.view, mutations)
@@ -136,19 +181,28 @@ class WorkspaceRepo implements SyncRepo {
     return () => { this.queueListeners.delete(listener) }
   }
   async getMeta<T>(key: string): Promise<T | undefined> {
-    return (await this.db.meta.get(key))?.value as T | undefined
+    return this.db.transaction('r', this.db.meta, async () => {
+      await this.checkSession()
+      return (await this.db.meta.get(key))?.value as T | undefined
+    })
   }
   async setMeta(key: string, value: unknown): Promise<void> {
-    await this.db.meta.put({ key, value })
+    await this.db.transaction('rw', this.db.meta, async () => {
+      await this.checkSession()
+      await this.db.meta.put({ key, value })
+    })
   }
   close(): void {
     this.listeners.clear()
     this.queueListeners.clear()
-    void this.exclusive(async () => { this.channel.close(); this.db.close() }) // 排队中的提交先落盘
+    void this.exclusive(async () => { this.channel?.close(); this.db.close() }) // 排队中的提交先落盘
   }
 
   async pending(): Promise<OutboxItem[]> {
-    return (await this.db.outbox.toArray()).filter((o) => o.seq === null)
+    return this.db.transaction('r', this.db.meta, this.db.outbox, async () => {
+      await this.checkSession()
+      return (await this.db.outbox.toArray()).filter((o) => o.seq === null)
+    })
   }
   async counts(): Promise<{ pending: number; conflicts: number }> {
     const [pending, conflicts] = await Promise.all([this.pending(), this.db.conflicts.count()])
@@ -160,6 +214,7 @@ class WorkspaceRepo implements SyncRepo {
   acknowledge(results: OpResult[]): Promise<void> {
     return this.exclusive(async () => {
       const outbox = await this.db.transaction('rw', this.db.outbox, this.db.meta, async () => {
+        await this.checkSession()
         const cursor = (await this.getMeta<number>('cursor')) ?? -1
         for (const r of results) {
           const item = await this.find(r.operation_id)
@@ -175,7 +230,8 @@ class WorkspaceRepo implements SyncRepo {
   }
   setAside(result: OpResult): Promise<void> {
     return this.exclusive(async () => {
-      const outbox = await this.db.transaction('rw', this.db.outbox, this.db.conflicts, async () => {
+      const outbox = await this.db.transaction('rw', this.db.outbox, this.db.conflicts, this.db.meta, async () => {
+        await this.checkSession()
         const item = await this.find(result.operation_id)
         if (item) {
           const view = mergeChanges(this.view, (item.local ?? []).filter((c) => !rowOf(this.view, c.entity, c.id)))
@@ -221,6 +277,7 @@ class WorkspaceRepo implements SyncRepo {
   private advance(cursor: number, write: () => Promise<State | null>): Promise<void> {
     return this.exclusive(async () => {
       const done = await this.db.transaction('rw', this.db.rows, this.db.outbox, this.db.meta, async () => {
+        await this.checkSession()
         const base = await write()
         if (!base) return null
         const all = await this.db.outbox.toArray()
@@ -235,21 +292,25 @@ class WorkspaceRepo implements SyncRepo {
           item.local = [...(item.local ?? []), ...gone.flatMap((m) => rowsOf(this.view, m.entity, m.id))]
           await this.db.outbox.put(item)
         }
-        await this.setMeta('cursor', cursor)
+        await this.db.meta.put({ key: 'cursor', value: cursor })
         return { base, outbox }
       })
       if (!done) return
       this.refresh(done.base, done.outbox)
-      this.channel.postMessage(null)
+      this.channel?.postMessage(null)
     })
   }
 
   async conflicts(): Promise<StoredConflict[]> {
-    return (await this.db.conflicts.toArray()).sort((a, b) => a.created_at.localeCompare(b.created_at))
+    return this.db.transaction('r', this.db.meta, this.db.conflicts, async () => {
+      await this.checkSession()
+      return (await this.db.conflicts.toArray()).sort((a, b) => a.created_at.localeCompare(b.created_at))
+    })
   }
   resolve(id: string, choice: 'local' | 'remote'): Promise<void> {
     return this.exclusive(async () => {
-      const outbox = await this.db.transaction('rw', this.db.outbox, this.db.conflicts, async () => {
+      const outbox = await this.db.transaction('rw', this.db.outbox, this.db.conflicts, this.db.meta, async () => {
+        await this.checkSession()
         const c = await this.db.conflicts.get(id)
         const mutations = c && choice === 'local' ? reapply(c, this.view) : []
         if (mutations.length) await this.enqueue(mutations)

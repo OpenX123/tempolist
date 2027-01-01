@@ -5,7 +5,12 @@ button.si{width:100%;text-align:left}.emoji{font-style:normal;width:17px;text-al
 .comment svg{width:16px;height:16px;color:var(--muted)}.comment{white-space:pre-wrap}
 .closeDetail{display:none}.detailsOverlay .closeDetail{display:inline-flex}
 .plainForm label input[type=color]{width:42px;height:26px}.plainForm .actions .red,.settings .actions .red{margin-right:auto}.settings .actions .red{margin-right:0}
-.keys{margin:0 0 12px;font-size:14px}.keys div{display:flex;gap:14px;padding:7px 0;border-bottom:1px solid var(--line)}.keys dt{width:128px;color:var(--muted)}.keys dd{margin:0}
+.keys{margin:0;font-size:14px}
+.keys div{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0}
+.keys dd{margin:0;color:var(--muted);font-size:12px}
+.shortcutHelp details{margin-top:6px;color:var(--muted);font-size:12px}
+.shortcutHelp summary{cursor:pointer}
+.shortcutHelp p{margin-top:8px;line-height:1.6}
 /* 长列表定高。行高由脚本给出，标题固定单行。 */
 .fixedList{position:relative}.fixedList .gblock{position:absolute;left:0;right:0;margin:0}.fixedList .groupbar{height:34px}
 .slot{position:absolute;left:0;right:0}.slot .swipe,.slot .taskrow{height:100%;min-height:0}.slot .rowtitle .thin{white-space:nowrap}
@@ -20,3 +25,17 @@ button.si{width:100%;text-align:left}.emoji{font-style:normal;width:17px;text-al
 }
 .taskrow[role=checkbox]:hover .rowright{margin-right:0}.taskspace:has(+.batching) .taskscroll{padding-bottom:110px}
 span.rd{line-height:1.35}
+
+.popbox:has(>.tagBrowser){padding:0;overflow:auto;max-height:calc(100dvh - 30px);border-radius:12px}
+.popbox .tagBrowser{width:min(413px,calc(100vw - 26px));padding:18px 20px;background:var(--panel,var(--bg))}
+.popbox .tagBrowser .si{margin:0;padding:7px 9px}
+.popbox .tagBrowser h3{padding:0 9px;min-height:30px}
+.popbox .tagBrowser hr{margin:6px 0}
+.popbox .searchBox,.popbox .searchBox header{background:var(--panel,var(--bg))}
+.popbox .searchBox .choice{min-width:0;overflow:hidden}
+.popbox .searchBox .choice small{flex:none}
+@media(max-width:760px){
+ .popbox:has(>.tagBrowser){width:calc(100vw - 24px);margin:auto}
+ .popbox .tagBrowser{padding:15px}
+ .popbox .searchBox{max-height:78dvh}
+}

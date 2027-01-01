@@ -10,8 +10,8 @@ from sqlalchemy import func, select
 
 from ..core.util import now_iso
 from ..models import ChecklistItem, Task
-from ..sync.schema import SCHEDULE, Mutation
-from ..sync.service import OpError, Tx, to_dict
+from ..sync.schema import SCHEDULE, Mutation, range_error
+from ..sync.service import OpError, Tx, shifted_end, to_dict
 
 
 def refuse(code: str, message: str):
@@ -60,10 +60,8 @@ async def _task(tx: Tx, id: str) -> Task:
 
 def check_schedule(s: dict) -> dict:
     """校验并补全一份排期。"""
-    if s["end_time"] and not (s["start_time"] and s["end_time"] > s["start_time"]):
-        refuse("range", "请填写有效的起止时刻，结束时间应晚于开始时间")
-    if s["start_time"] and not s["due_date"]:
-        refuse("range", "有时刻的任务需要日期")
+    if reason := range_error(s["due_date"], s.get("end_date"), s["start_time"], s["end_time"]):
+        refuse("range", reason)
     if not s["due_date"]:
         return dict.fromkeys(SCHEDULE) | {"timezone": s["timezone"]}
     return s | {
@@ -97,12 +95,16 @@ async def update_task(tx: Tx, id: str, patch: dict) -> list[Mutation]:
     if any(k in patch for k in SCHEDULE):
         merged = {k: patch.get(k, getattr(t, k)) for k in SCHEDULE}
         moved = merged["due_date"] != t.due_date
+        if moved and "end_date" not in patch:
+            merged["end_date"] = shifted_end(t, merged["due_date"])
         if "repeat_anchor" not in patch and (moved or merged["repeat"] != t.repeat):
             merged["repeat_anchor"] = None
         changes |= check_schedule(merged)
         if moved and t.due_date and changes["due_date"]:
             changes["reschedule_count"] = t.reschedule_count + 1
         slot = ("due_date", "start_time", "end_time")
+        if t.end_date or changes["end_date"]:
+            slot += ("end_date",)
         before, after = [getattr(t, k) for k in slot], [changes[k] for k in slot]
         if before != after:
             extra.append(_history(id, "rescheduled", at, {"from": before, "to": after}))
@@ -118,9 +120,10 @@ async def complete_task(tx: Tx, id: str) -> list[Mutation]:
     out = [update("task", t, {"status": "done", "completed_at": at}, at), _history(id, "completed", at)]
     if t.repeat and t.due_date and not await tx.get("task", nxt):
         data = {k: v for k, v in to_dict(t).items() if k not in ("id", "version")}
+        due = next_due(t.due_date, t.repeat, t.repeat_anchor)
         out.append(create("task", data | {
             "status": "todo", "progress": 0, "completed_at": None, "deleted_at": None, "reschedule_count": 0,
-            "due_date": next_due(t.due_date, t.repeat, t.repeat_anchor), "series_id": t.series_id or t.id, "prev_id": t.id,
+            "due_date": due, "end_date": shifted_end(t, due), "series_id": t.series_id or t.id, "prev_id": t.id,
         }, nxt, at, if_absent=True))
         items = (await tx.s.execute(select(ChecklistItem).where(
             ChecklistItem.workspace_id == tx.workspace_id, ChecklistItem.task_id == id))).scalars()

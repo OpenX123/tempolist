@@ -52,7 +52,7 @@ const MEANING: Record<Mode, string> = {
 }
 
 /** 「AI 与同步」面板：同步状态、AI 访问权限与接入入口。 */
-export function AiSync() {
+export function AiSync({ manage }: { manage?: (page: string) => void }) {
   const api = useAccountApi()
   const { data, error, setData, reload } = useLoad<AiInfo>(api, AI)
   const [busy, setBusy] = useState(false)
@@ -89,8 +89,15 @@ export function AiSync() {
               {data.tools.length > 0 && <ul className="aiTools" aria-label="当前可用的工具">{data.tools.map((t) => <li key={t.name}>{t.title}</li>)}</ul>}
             </>
           )}
-          <Choice icon={<Icon name="plug" />} onClick={() => openPanel(<Suspense fallback={null}><AiSettings /></Suspense>)}>接入 AI</Choice>
-          <p>复制接入指令，管理授权和个人令牌，查看 AI 的操作记录。</p>
+          {manage ? <>
+            <div className="st-section">管理</div>
+            <button className="st-item" onClick={() => manage('授权与令牌')}><span className="st-pic"><Icon name="key" size={17}/></span><span className="st-line">授权与令牌<small>管理已连接的应用和个人令牌。</small></span><Icon name="chevronright" size={15}/></button>
+            <button className="st-item" onClick={() => manage('操作记录')}><span className="st-pic"><Icon name="list" size={17}/></span><span className="st-line">操作记录</span><Icon name="chevronright" size={15}/></button>
+            <Choice icon={<Icon name="plug" />} onClick={() => manage('接入 AI')}>复制接入指令</Choice>
+          </> : <>
+            <Choice icon={<Icon name="plug" />} onClick={() => openPanel(<Suspense fallback={null}><AiSettings /></Suspense>)}>接入 AI</Choice>
+            <p>复制接入指令，管理授权和个人令牌，查看 AI 的操作记录。</p>
+          </>}
         </>
       )}
     </div>

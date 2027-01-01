@@ -34,7 +34,7 @@ function independent(items: OutboxItem[], limit: number): OutboxItem[] {
 function phaseOf(e: unknown): SyncStatus['phase'] {
   if (!(e instanceof ApiError)) return 'offline'
   if (e.status === 401) return 'expired'
-  return e.code === 'disabled' || e.code === 'upgrade' ? e.code : 'offline'
+  return e.code === 'disabled' || e.code === 'upgrade' || e.code === 'insecure_server' ? e.code : 'offline'
 }
 
 /**
@@ -209,7 +209,7 @@ export function startEngine(repo: SyncRepo, onStatus: (s: SyncStatus) => void): 
     show({ ...counts, last_synced_at: last_synced_at ?? null, loading: cursor === undefined })
     if (stopped.signal.aborted) return
     channel.postMessage('hello')
-    // navigator.locks 只在安全上下文可用。局域网 http 下各标签页各自同步，由操作编号和游标校验保证不重复。
+    // 不支持 navigator.locks 时各标签页各自同步，由操作编号和游标校验保证不重复。
     const locks = globalThis.navigator?.locks as LockManager | undefined
     await (locks ? locks.request(`tempolist-sync:${info.key}`, { signal: stopped.signal }, lead) : lead())
   })().catch((e) => { if (!stopped.signal.aborted) console.error(e) })

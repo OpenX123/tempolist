@@ -1,8 +1,9 @@
+import sprout from '../sprout.svg'
 import { ENTITY_TYPES } from '@tempolist/domain'
 import type { EntityType } from '@tempolist/domain'
 import { listWorkspaces } from '@tempolist/storage'
 import type { WorkspaceInfo } from '@tempolist/storage'
-import { createApi } from '@tempolist/sync'
+import { createApi, serverAddress } from '@tempolist/sync'
 import { isValidElement, useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { openAccounts } from '../account'
@@ -57,29 +58,66 @@ async function download(info: WorkspaceInfo, items: Items): Promise<void> {
 }
 
 /** 设置中的数据区：存储风险提示、导出、从文件恢复、迁入账号、跨站迁移。 */
-export function DataSettings() {
+function ExportPreview({ info, cancel }: { info: WorkspaceInfo; cancel: () => void }) {
+  const { state, today } = useApp()
+  const [busy, setBusy] = useState(false)
+  const save = async () => {
+    setBusy(true)
+    try {
+      await download(info, collect(state))
+    } catch {
+      notify('备份生成失败，请重试')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return <>
+    <div className="st-row">时序清单-{today}.tempolist</div>
+    <div className="st-row">任务<span className="st-muted">{Object.keys(state.task).length} 项</span></div>
+    <div className="st-row">清单<span className="st-muted">{Object.keys(state.list).length} 个</span></div>
+    <div className="st-note"><Icon name="circlehelp" size={16}/>备份未加密，包含任务、描述和检查项。图片仅含引用，请另存原图。</div>
+    <div className="st-controls">
+      <button className="st-btn" disabled={busy} onClick={cancel}>取消</button>
+      <button className="st-btn strong" disabled={busy} onClick={save}>{busy ? '正在生成…' : '生成备份'}</button>
+    </div>
+  </>
+}
+
+export function DataSettings({ page, change }: { page?: string; change?: (page: string) => void } = {}) {
   const info = useApp((s) => s.info)
   const phase = useTransfer((s) => s.phase)
   const picker = useRef<HTMLInputElement>(null)
+  const [restoreFile, setRestoreFile] = useState<File>()
   const [all, setAll] = useState<WorkspaceInfo[]>([])
   useEffect(() => void listWorkspaces().then(setAll), [info, phase])
+  useEffect(() => {
+    if (page !== '从备份恢复') setRestoreFile(undefined)
+    if (phase !== 'idle' && (page === '迁入账号' || page === '从备份恢复')) change?.('')
+  }, [phase, page, change])
   if (!info) return null
+  if (page === '从备份恢复' && restoreFile && change) return <Restore file={restoreFile} cancel={() => change('')}/>
+  if (change && page === '迁入账号') return <Prepare embedded/>
+  if (page === '导出备份' && change) return <ExportPreview info={info} cancel={() => change('')} />
   return (
     <section className="dataSettings" aria-label="数据">
       {info.kind === 'local' && (
         <p className="dataRisk">这个工作区只保存在这台设备{shell ? '上。卸载应用' : '的浏览器里。清除网站数据'}、重装系统或更换设备后无法找回，请定期导出备份，或迁入账号</p>
       )}
-      <Choice icon={<Icon name="arrowdown" />} onClick={() => void download(info, collect(useApp.getState().state))}>
-        导出备份<small>文件含全部任务内容且未加密，请放在安全的地方</small>
+      <Choice icon={<Icon name="arrowdown" />} onClick={() => change ? change('导出备份') : void download(info, collect(useApp.getState().state))}>
+        导出备份<small>备份未加密，仅含图片引用。请另存原图，跨工作区无法直接读取原图</small>
       </Choice>
       <Choice icon={<Icon name="folderinput" />} onClick={() => picker.current!.click()}>从文件恢复<small>先检查文件，确认后才写入当前工作区</small></Choice>
       <input ref={picker} type="file" accept={ACCEPT} hidden aria-label="选择备份文件" onChange={(e) => {
         const file = e.target.files?.[0]
         e.target.value = ''
-        if (file) openPanel(<Restore file={file} />)
+        if (!file) return
+        if (change) {
+          setRestoreFile(file)
+          change('从备份恢复')
+        } else openPanel(<Restore file={file} />)
       }} />
       {all.some((w) => w.kind === 'local' && !w.migrated_to) && (
-        <Choice icon={<Icon name="cloud" />} onClick={() => openMigration()}>
+        <Choice icon={<Icon name="cloud" />} onClick={() => change && phase === 'idle' ? change('迁入账号') : openMigration()}>
           {phase === 'idle' ? '迁入账号或其他站点' : '查看迁移进度'}<small>把本地工作区并入账号，确认前不会上传</small>
         </Choice>
       )}
@@ -117,8 +155,8 @@ function Renames({ renames }: { renames: Preview['renames'] }) {
 }
 
 const FIELD: Record<string, string> = {
-  list_id: '清单', parent_id: '父任务', title: '标题', description: '描述', status: '状态', priority: '优先级', progress: '进度', is_pinned: '置顶', is_example: '示例',
-  due_date: '日期', start_time: '开始', end_time: '结束', timezone: '时区', remind_before: '提前提醒', remind_time: '提醒时刻', repeat: '重复', repeat_anchor: '重复起始日',
+  list_id: '清单', parent_id: '父任务', title: '标题', description: '描述', images: '图片', status: '状态', priority: '优先级', progress: '进度', is_pinned: '置顶', is_example: '示例',
+  due_date: '日期', start_time: '开始', end_date: '结束日期', end_time: '结束', timezone: '时区', remind_before: '提前提醒', remind_time: '提醒时刻', repeat: '重复', repeat_anchor: '重复起始日',
   series_id: '重复系列', prev_id: '重复前一项', reschedule_count: '改期次数', tag_ids: '标签', completed_at: '完成时间', deleted_at: '移入垃圾桶', created_at: '创建时间',
   name: '名称', icon: '图标', color: '颜色', criteria: '条件', task_id: '所属任务', is_done: '勾选', body: '内容', action: '动作', detail: '详情',
 }
@@ -131,6 +169,7 @@ function Conflicts({ conflicts, choices, choose, names }: {
 }) {
   if (!conflicts.length) return null
   const show = (field: string, v: unknown): string => {
+    if (field === 'images') return Array.isArray(v) ? v.map(i => i.id.slice(0, 8)).join('、') || '无' : '无'
     if (v === null || v === '' || (Array.isArray(v) && !v.length)) return '无'
     if (typeof v === 'boolean') return v ? '是' : '否'
     if (field.endsWith('_id') || field === 'tag_ids') return [v].flat().map((x) => names.get(x as string) ?? '目标中的另一项').join('、')
@@ -180,7 +219,7 @@ function takeCallback(): URLSearchParams | null {
   return params
 }
 
-function Prepare() {
+function Prepare({ embedded = false }: { embedded?: boolean }) {
   const [ready, setReady] = useState<{ source: Source; items: Items; pending: Pending | null; accounts: WorkspaceInfo[] } | null>()
   const [target, setTarget] = useState<Target | null>(null)
   const [error, setError] = useState('')
@@ -210,12 +249,12 @@ function Prepare() {
         <p>迁入 {pending.target.site_name}（{host(pending.target.server)}）账号 {pending.target.email} 还没完成。本机内容完整保留，期间的新改动会一并补上</p>
         <div className="actions">
           <button onClick={() => { useTransfer.setState({ source, pending }); void cancel().then(() => closePanel()) }}>放弃</button>
-          <button className="primary" onClick={() => void resume(source, pending)}>继续迁移</button>
+          <button className="primary" onClick={() => { void resume(source, pending); if (embedded) openMigration() }}>继续迁移</button>
         </div>
       </Sheet>
     )
   }
-  if (target) return <Confirm source={source} items={items} target={target} onBack={() => setTarget(null)} />
+  if (target) return <Confirm source={source} items={items} target={target} onBack={() => setTarget(null)} embedded={embedded} />
   return (
     <Sheet title="迁移本地内容">
       <Alert text={error} />
@@ -255,7 +294,7 @@ function CrossSite({ source }: { source: Source }) {
 }
 
 /** 上传前的预览。只读取目标，不传出任何内容。 */
-function Confirm({ source, items, target, onBack }: { source: Source; items: Items; target: Target; onBack: () => void }) {
+function Confirm({ source, items, target, onBack, embedded }: { embedded?: boolean; source: Source; items: Items; target: Target; onBack: () => void }) {
   const [look, setLook] = useState<Outlook | null>()
   const [error, setError] = useState('')
   useEffect(() => {
@@ -269,16 +308,19 @@ function Confirm({ source, items, target, onBack }: { source: Source; items: Ite
   return (
     <Sheet title="确认迁入账号">
       <p>目标站点 <b>{target.site_name}</b>（{host(target.server)}）<br />账号 <b>{target.email}</b></p>
+      {[...items.values()].some(i => i.entity === 'task' && Array.isArray(i.data.images) && i.data.images.length > 0) &&
+        <p className="dataRisk">迁移只包含图片引用，原图留在本机。请先另存原图，再到账号工作区重新添加。</p>}
       <Counts label="将要迁入" tasks={taskCounts(items)} counts={countItems(items)} />
       {look && <><p>目标现有任务 {look.tasks.total} 条，全部保留</p><Renames renames={look.renames} /></>}
       {look === null && <p>同名清单和标签会改名为「原名（本地）」，上传后可以先核对再完成</p>}
       <p>{source.info ? '点「开始迁移」后上传到暂存区，核对完成前不会出现在目标账号里。期间可以继续编辑' : '点「开始导入」后上传，核对完成前不会写入账号'}</p>
       <Alert text={error} />
       <div className="actions">
-        <button onClick={source.info ? onBack : () => closePanel()}>取消</button>
+        <button onClick={onBack}>取消</button>
         <button className="primary" disabled={look === undefined || !!error} onClick={() => {
           void start(source, target)
-          if (!source.info) { closePanel(); openMigration() } // 文件导入从恢复面板转到同一个进度面板
+          if (embedded) openMigration()
+          else if (!source.info) { closePanel(); openMigration() } // 文件导入从恢复面板转到同一个进度面板
         }}>
           {source.info ? '开始迁移' : '开始导入'}
         </button>
@@ -343,7 +385,7 @@ function Progress() {
 
 // —— 从文件恢复 ——
 
-function Restore({ file }: { file: File }) {
+function Restore({ file, cancel }: { file: File; cancel?: () => void }) {
   const [got, setGot] = useState<{ manifest: Manifest; items: Items }>()
   const [error, setError] = useState('')
   const info = useApp((s) => s.info)!
@@ -351,10 +393,10 @@ function Restore({ file }: { file: File }) {
   if (error) return <Sheet title="不能导入这个文件"><Alert text={error} /><p>没有写入任何内容。换一个有效的备份文件可以继续</p></Sheet>
   if (!got) return <Sheet title="从文件恢复"><p>正在检查文件…</p></Sheet>
   if (!got.items.size) return <Sheet title="从文件恢复"><p>备份里没有可恢复的内容，当前工作区不变</p></Sheet>
-  if (info.kind === 'local') return <RestoreLocal {...got} />
-  return <Confirm source={fileSource(got.manifest, got.items)} items={got.items} target={accountTarget(info)} onBack={() => closePanel()} />
+  if (info.kind === 'local') return <RestoreLocal {...got} cancel={cancel} />
+  return <Confirm source={fileSource(got.manifest, got.items)} items={got.items} target={accountTarget(info)} onBack={cancel ?? (() => closePanel())} embedded={!!cancel} />
 }
-function RestoreLocal({ manifest, items }: { manifest: Manifest; items: Items }) {
+function RestoreLocal({ manifest, items, cancel }: { manifest: Manifest; items: Items; cancel?: () => void }) {
   const { state, repo, timezone } = useApp()
   const [seen, setSeen] = useState<Record<string, string>>()
   const [choices, setChoices] = useState<Record<string, Take>>({})
@@ -379,7 +421,7 @@ function RestoreLocal({ manifest, items }: { manifest: Manifest; items: Items })
       <p>其中新增任务 {preview.actions.task.create} 条，已有相同内容 {preview.actions.task.same} 条</p>
       <Renames renames={preview.renames} />
       <Conflicts conflicts={preview.conflicts} choices={choices} choose={(k, take) => setChoices({ ...choices, [k]: take })} names={namesOf(items, target)} />
-      <div className="actions"><button onClick={() => closePanel()}>取消</button><button className="primary" disabled={waiting} onClick={() => void go()}>确认恢复</button></div>
+      <div className="actions"><button onClick={cancel ?? (() => closePanel())}>取消</button><button className="primary" disabled={waiting} onClick={() => void go()}>确认恢复</button></div>
     </Sheet>
   )
 }
@@ -388,13 +430,13 @@ function RestoreLocal({ manifest, items }: { manifest: Manifest; items: Items })
 
 const isOrigin = (v: string | null): v is string => {
   try {
-    return !!v && /^https?:$/.test(new URL(v).protocol) && new URL(v).origin === v
+    return !!v && serverAddress(v).origin === v
   } catch {
     return false
   }
 }
 /** 目标站点的 /transfer/authorize 页面。登录由外层处理，结果只会回到 source 自己的地址。 */
-export default function TransferConsent() {
+export default function TransferConsent({ changeAccount }: { changeAccount?: () => void }) {
   const info = useApp((s) => s.info)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -416,18 +458,17 @@ export default function TransferConsent() {
     }
   }
   return (
-    <div className="plainForm siteForm">
-      <h2>允许迁入任务？</h2>
-      <p><b>{source}</b> 请求把那里的本地任务迁入 <b>{info.user?.email}</b></p>
-      <ul className="siteNote">
-        <li>只能完成这一次导入，一小时内有效，不能查看账号里的其他内容</li>
-        <li>同一条任务两边内容不同时，会把双方内容显示给你选择</li>
-        <li>对方不会得到你的密码</li>
-      </ul>
-      <p className="siteNote">只在你刚刚从这个地址发起迁移时才允许</p>
+    <div className="e-form">
+      <div className="e-identity" aria-hidden="true"><img src={sprout} alt=""/><span>···</span><b><Icon name="folderinput" size={25}/></b></div>
+      <div className="e-intro"><h1>允许迁入任务？</h1><p>允许来源站点向当前账号导入任务。只在你刚刚从此地址发起迁移时才允许。</p></div>
+      <div className="e-account"><span>{info.user?.email}</span>{changeAccount && <button className="e-link" disabled={busy} onClick={changeAccount}>切换账号</button>}</div>
+      <div className="e-scopes"><p>来源 <b dir="ltr">{source}</b></p><p>目标 <b dir="ltr">{info.server_url}</b></p></div>
+      <p className="e-muted">仅限本次迁入，一小时内有效。内容冲突时可选择保留哪一份。对方不能查看其他内容，也不会得到你的密码。</p>
       <Alert text={error} />
-      <button className="siteSubmit" disabled={busy} onClick={() => void allow()}>允许</button>
-      <button className="siteSecond" disabled={busy} onClick={() => back({ error: 'denied' })}>拒绝</button>
+      <div className="e-pair">
+        <button className="e-secondary" disabled={busy} onClick={() => back({ error: 'denied' })}>拒绝</button>
+        <button className="e-primary" disabled={busy} onClick={() => void allow()}>允许</button>
+      </div>
     </div>
   )
 }

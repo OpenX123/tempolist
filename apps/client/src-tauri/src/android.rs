@@ -85,6 +85,14 @@ impl Host for Android {
     fn set_secret(&self, key: &str, value: Option<&str>) -> Result<(), String> {
         self.0.run_mobile_plugin::<Value>("setSecret", json!({ "key": key, "value": value })).map(drop).map_err(text)
     }
+    fn begin_logout(&self) -> Result<bool, String> {
+        #[derive(Deserialize)]
+        struct Ready { ready: bool }
+        self.0.run_mobile_plugin::<Ready>("beginLogout", json!({})).map(|r| r.ready).map_err(text)
+    }
+    fn end_logout(&self, ws: &str, committed: bool) -> Result<(), String> {
+        self.0.run_mobile_plugin::<Value>("endLogout", json!({ "key": ws, "committed": committed })).map(drop).map_err(text)
+    }
     fn schedule(&self, plan: &[Reminder]) {
         let plan = serde_json::to_string(plan).expect("提醒计划可以序列化");
         if let Err(e) = self.0.run_mobile_plugin::<Value>("schedule", json!({ "plan": plan })) {

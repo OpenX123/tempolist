@@ -2,6 +2,7 @@ import asyncio
 import json
 from contextlib import asynccontextmanager
 
+from anyio import CancelScope
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
@@ -40,8 +41,10 @@ async def capabilities(request: Request):
     return {
         "instance_id": site["instance_id"],
         "site_name": site["site_name"],
+        "login_origin": site["login_origin"],
         "setup_done": site["setup_done"],
         "registration": site["registration"],
+        "image_storage": "s3" if request.app.state.settings.image_s3_bucket else "local",
         "mail_enabled": bool(request.app.state.settings.smtp_url),
         "public_url": request.app.state.settings.public_url,
         "protocol": PROTOCOL,
@@ -140,7 +143,9 @@ async def events(request: Request, me=Depends(current)):
         try:
             while True:
                 signal.clear()
-                who = await resolve_session(db, token)
+                # 断流时让正在进行的身份查询先归还连接。等待消息和发送数据仍可随时取消。
+                with CancelScope(shield=True):
+                    who = await resolve_session(db, token)
                 if not who or who.user.role == "disabled":
                     yield "event: closed\ndata: {}\n\n"
                     return

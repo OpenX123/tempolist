@@ -110,3 +110,68 @@ test('手机把加号拖到目标象限创建', async () => {
   await user.type(input(), '随手记{Enter}')
   await waitFor(() => expect(byTitle(repo.state, '随手记')).toMatchObject({ priority: 0 }))
 })
+
+async function sortBy(label: string) {
+  await user.click(screen.getByRole('button', { name: '四象限排序' }))
+  await user.click(within(screen.getByRole('dialog')).getByText(label))
+}
+const undo = () => user.click(screen.getByRole('button', { name: '撤销' }))
+
+test('日期正反序按开始时间排序，同一时刻稳定，无日期始终在末尾，切回手动保留原顺序', async () => {
+  task('无日期'); task('午餐', { due_date: today, start_time: '12:00' })
+  task('晨读', { due_date: today, start_time: '08:00' })
+  task('早餐', { due_date: today, start_time: '08:00' })
+  task('明天', { due_date: '2026-12-26' })
+  const repo = await open()
+  const original = zones()
+  await sortBy('日期升序')
+  expect(zones()[3]).toEqual(['晨读', '早餐', '午餐', '明天', '无日期'])
+  await sortBy('日期降序')
+  expect(zones()[3]).toEqual(['明天', '午餐', '晨读', '早餐', '无日期'])
+  await sortBy('手动排序')
+  expect(zones()).toEqual(original)
+  await undo()
+  expect(zones()[3][0]).toBe('明天')
+  expect(await repo.getMeta('prefs')).toMatchObject({ quadrants: { mode: 'desc' } })
+})
+
+test('日期视图同区移动基于可见顺序，撤销还原日期排序，跨区撤销保留日期与清单顺序', async () => {
+  task('无日期')
+  const first = task('晨读', { due_date: today, start_time: '08:00' })
+  task('明天', { due_date: '2026-12-26' })
+  const repo = await open()
+  const before = repo.state.task[first]
+  await sortBy('日期升序')
+  fireEvent.keyDown(card(first), { altKey: true, key: 'ArrowDown' })
+  expect(zones()[3]).toEqual(['明天', '晨读', '无日期'])
+  expect(repo.state.task[first]).toEqual(before)
+  expect(screen.getByText('手动排序')).toBeTruthy()
+  await undo()
+  expect(zones()[3]).toEqual(['晨读', '明天', '无日期'])
+  expect(screen.getByText('日期升序')).toBeTruthy()
+  await user.click(screen.getByRole('button', { name: '移动 晨读' }))
+  await user.click(within(screen.getByRole('dialog')).getByText('重要且紧急'))
+  await waitFor(() => expect(zones()[0]).toEqual(['晨读']))
+  expect(repo.state.task[first]).toEqual({ ...before, priority: 3, updated_at: repo.state.task[first].updated_at })
+  expect(screen.getByText('日期升序')).toBeTruthy()
+  await undo()
+  await waitFor(() => expect(zones()[3]).toEqual(['晨读', '明天', '无日期']))
+  await sortBy('手动排序')
+  expect(zones()[3]).toEqual(['无日期', '晨读', '明天'])
+})
+
+test('触屏手柄同区拖动与取消，重开工作区保留手动顺序', async () => {
+  phone.on = true
+  task('先'); task('后')
+  const repo = await open()
+  document.elementFromPoint = () => zone('不重要不紧急')
+  const handle = screen.getByRole('button', { name: '移动 先' })
+  for (const action of ['pointerCancel', 'pointerUp'] as const) {
+    fireEvent.pointerDown(handle, { clientX: 1, clientY: 1, pointerId: 1 })
+    fireEvent.pointerMove(handle, { clientX: 2, clientY: 90, pointerId: 1 })
+    fireEvent[action](handle, { clientX: 2, clientY: 90, pointerId: 1 })
+    expect(zones()[3]).toEqual(action === 'pointerCancel' ? ['先', '后'] : ['后', '先'])
+  }
+  await act(async () => { await activate(repo); useApp.setState({ module: 'quadrants' }) })
+  expect(zones()[3]).toEqual(['后', '先'])
+})

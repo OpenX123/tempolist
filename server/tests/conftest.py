@@ -13,21 +13,23 @@ import psycopg
 import pytest
 from alembic import command
 from alembic.config import Config
+from sqlalchemy import update
 
 from app.auth.service import create_user, open_session
 from app.core.config import Settings
 from app.core.site import set_site
-from app.core.util import now_iso
+from app.core.util import digest, now_iso
+from app.models import Session
 from app.main import create_app
 
 PG = os.getenv("TEST_PG_URL", "postgresql://postgres@127.0.0.1:55432/postgres")
 SERVER = Path(__file__).resolve().parents[1]
 
 
-def migrate(url: str):
+def migrate(url: str, revision: str = "head"):
     cfg = Config(str(SERVER / "alembic.ini"))
     cfg.attributes["url"] = url
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, revision)
 
 
 def pg_admin(sql: str):
@@ -99,9 +101,15 @@ def make_user(app):
             await set_site(s, setup_done=True)
             user, ws = await create_user(s, email=email, name=email.split("@")[0], password=password, role=role)
             device_id = device_id or str(uuid4())
-            token = await open_session(s, user, device_id, "test")
-        client = httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://testserver",
-                                   headers={"Authorization": f"Bearer {token}"})
+            # 管理接口用例从已完成二次验证开始，真实登录及过期另测。
+            token = await open_session(s, user, device_id, "test", management=role == "admin")
+            if role == "admin":
+                marker = await s.scalar(update(Session).where(Session.token_hash == digest(token))
+                                        .values(admin_confirmed_until=now_iso(minutes=5)).returning(Session.id))
+                headers = {"X-Admin-Session": marker, "Origin": "http://testserver", "Cookie": f"tempolist_admin_dev={token}"}
+            else:
+                headers = {"Authorization": f"Bearer {token}"}
+        client = httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://testserver", headers=headers)
         clients.append(client)
         return SimpleNamespace(client=client, id=user.id, email=email, workspace_id=ws.id, token=token,
                                device_id=device_id, password=password)

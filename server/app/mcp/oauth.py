@@ -15,12 +15,13 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import delete, update
 
-from ..core.security import Identity, current, fail
+from ..auth.notifications import Alerts, Notices
+from ..core import rate
+from ..core.security import Identity, current, fail, lock_identity
 from ..core.site import get_site
 from ..core.util import digest, new_secret, now_iso
 from ..models import Credential, OAuthClient, OAuthCode, OAuthToken, User
 from .access import choose, effective
-from .protocol import hit
 from .tools import TOOLS
 
 router = APIRouter()
@@ -106,7 +107,7 @@ def _refused(error: str, message: str, status: int = 400) -> JSONResponse:
 @router.post("/oauth/register")
 async def register(request: Request):
     # shortcut: 未使用的注册记录不清理，只限制来源频率。记录多到影响存储时再加定期清理。
-    if wait := hit(f"register:{request.client.host if request.client else ''}", 30):
+    if wait := await rate.hit(request.app.state.db, "oauth_register", {rate.key("oauth_register", rate.source(request)): 30}):
         return JSONResponse({"error": "temporarily_unavailable"}, 429, {"Retry-After": str(wait)})
     try:
         body = Registration.model_validate_json(await request.body())
@@ -169,7 +170,8 @@ async def approve(q: Approval, request: Request, me: Identity = Depends(current)
         await _client(s, request, q)
         if q.allow:
             code = new_secret("sxc_")
-            tools = choose(await get_site(s), me.user, q.tools)
+            user = await lock_identity(s, me)
+            tools = choose(await get_site(s), user, q.tools)
             s.add(OAuthCode(code_hash=digest(code), client_id=q.client_id, user_id=me.user.id, redirect_uri=q.redirect_uri,
                             challenge=q.code_challenge, resource=resource_url(settings), tools=tools,
                             expires_at=now_iso(minutes=CODE_MINUTES)))
@@ -213,17 +215,17 @@ async def _issue(s, credential: Credential) -> dict:
     return {"access_token": access, "token_type": "Bearer", "expires_in": ttl, "refresh_token": refresh}
 
 
-async def _exchange(s, form: dict, settings) -> dict:
+async def _exchange(s, form: dict, notices: Notices) -> dict:
     mark = digest(form.get("code", ""))
     code = await s.get(OAuthCode, mark)
     if not code:
         raise Invalid("invalid_grant")
     credential_id = str(uuid5(NAMESPACE_URL, mark))  # 由授权码推出，重放时能找到并吊销已签发的授权
+    user = await s.get(User, code.user_id, with_for_update=True)
     if not await _spend(s, OAuthCode, mark):
         await _revoke(s, credential_id)
         raise Invalid("invalid_grant")
     proof = base64.urlsafe_b64encode(hashlib.sha256(form.get("code_verifier", "").encode()).digest()).rstrip(b"=").decode()
-    user = await s.get(User, code.user_id)
     if (code.expires_at <= now_iso() or form.get("client_id") != code.client_id or form.get("redirect_uri") != code.redirect_uri
             or not hmac.compare_digest(proof, code.challenge) or user.role == "disabled"):
         raise Invalid("invalid_grant")
@@ -233,11 +235,12 @@ async def _exchange(s, form: dict, settings) -> dict:
     credential = Credential(id=credential_id, user_id=user.id, kind="oauth", client_id=client.id, name=client.name, tools=code.tools,
                             created_at=now_iso())
     s.add(credential)
+    notices.add(s, user, "ai_granted", "AI 客户端已通过 OAuth 取得授权。如非本人操作，请立即撤销。")
     await s.flush()
     return await _issue(s, credential)
 
 
-async def _refresh(s, form: dict, settings) -> dict:
+async def _refresh(s, form: dict, notices: Notices) -> dict:
     mark = digest(form.get("refresh_token", ""))
     token = await s.get(OAuthToken, mark)
     credential = await s.get(Credential, token.credential_id) if token and token.kind == "refresh" else None
@@ -246,7 +249,7 @@ async def _refresh(s, form: dict, settings) -> dict:
     user = await s.get(User, credential.user_id)
     if credential.revoked_at or token.expires_at <= now_iso() or user.role == "disabled":
         raise Invalid("invalid_grant")
-    if form.get("resource", resource_url(settings)).rstrip("/") != resource_url(settings):
+    if form.get("resource", resource_url(notices.settings)).rstrip("/") != resource_url(notices.settings):
         raise Invalid("invalid_target")
     if not await _spend(s, OAuthToken, mark):  # 已轮换过的凭据再次出现，可能已泄露，整条授权作废
         await _revoke(s, credential.id)
@@ -255,7 +258,7 @@ async def _refresh(s, form: dict, settings) -> dict:
 
 
 @router.post("/oauth/token")
-async def token(request: Request):
+async def token(request: Request, notices: Alerts):
     form = await _form(request)
     grant = {"authorization_code": _exchange, "refresh_token": _refresh}.get(form.get("grant_type"))
     if not grant:
@@ -263,7 +266,7 @@ async def token(request: Request):
     problem = None
     async with request.app.state.db.write() as s:
         try:
-            body = await grant(s, form, request.app.state.settings)
+            body = await grant(s, form, notices)
         except Invalid as e:
             problem = str(e)
     if problem:

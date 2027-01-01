@@ -1,7 +1,7 @@
 // 只有安装版才有的行为：单进程单引擎、强制结束后恢复、系统安全存储、网络边界、提醒计划。编号见 docs/04-功能规范。
 import { addChecklistItem, applyLocal, completeTask, createTask, emptyState, mergeChanges, updateTask } from '@tempolist/domain'
 import type { Mutation, Repeat, State } from '@tempolist/domain'
-import { listWorkspaces, openRepo, saveWorkspace, setActiveKey } from '@tempolist/storage'
+import { listWorkspaces, logoutWorkspace, openRepo, saveWorkspace, setActiveKey } from '@tempolist/storage'
 import type { WorkspaceInfo } from '@tempolist/storage'
 import { createApi } from '@tempolist/sync'
 import { createServer } from 'node:http'
@@ -156,6 +156,23 @@ describe('同一台设备上的多个账号', () => {
 })
 
 describe('系统安全存储', () => {
+  it('主动退出后撤销该账号的提醒并关闭旧工作区，重登可继续编辑', async () => {
+    const a = await here()
+    await a.open()
+    await setActiveKey(a.info.key)
+    const [{ id }] = await a.run(s => createTask(s, { title: '退出后隐藏', ...soon }, TZ))
+    const planned = () => core('').plans.at(-1)?.some(r => r.task_id === id)
+    await until(planned)
+    await logoutWorkspace(a.info, false)
+    await until(() => planned() === false)
+    await expect(openRepo(a.info)).rejects.toThrow(/登录/)
+    expect((await listWorkspaces()).find(w => w.key === a.info.key)).toMatchObject({ auth: 'locked', token: null })
+    await saveWorkspace(a.info)
+    await a.open()
+    await setActiveKey(a.info.key)
+    await until(planned)
+    expect(a.titles()).toEqual(['退出后隐藏'])
+  })
   it('读不到令牌时暂停同步并说明，恢复后自动继续，队列不丢', async () => {
     const a = await fresh('locked')
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -198,9 +215,10 @@ describe('网络边界', () => {
     await expect(api.request('GET', '/away')).rejects.toMatchObject({ status: 307, code: 'redirect', message: expect.stringContaining(evil) })
     expect(seen).toEqual([])
   })
-  it('只接受 http 和 https 地址', async () => {
+  it('发请求前区分非法地址和未加密的远端站点', async () => {
+    await expect(createApi('http://example.invalid').request('GET', '/')).rejects.toMatchObject({ status: 400, code: 'insecure_server' })
     for (const url of ['file:///etc/hosts?', 'ftp://127.0.0.1', '']) {
-      await expect(createApi(url).request('GET', '/')).rejects.toMatchObject({ status: 0, code: 'network', message: '连不上服务器' })
+      await expect(createApi(url).request('GET', '/')).rejects.toMatchObject({ status: 400, code: 'bad_address' })
     }
   })
   it('错误说明、空响应和非 JSON 响应与网页一致', async () => {

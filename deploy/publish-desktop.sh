@@ -5,6 +5,7 @@ version=${1:?Pass version and one or more desktop packages}
 shift
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && $# -gt 0 ]]
 dir=$(cd "$(dirname "$0")" && pwd)
+python3 "$dir/security_gate.py"
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 cp "$dir/site/index.html" "$dir/render-download.py" "$stage/"

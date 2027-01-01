@@ -10,7 +10,9 @@ interface Base {
   updated_at: string // 与 created_at 相等表示创建后从未改动
 }
 
+export interface TaskImage { id: string; size: number; type: string }
 export interface Task extends Base {
+  images?: TaskImage[]
   list_id: string | null // null 为收集箱
   parent_id: string | null
   title: string
@@ -22,6 +24,7 @@ export interface Task extends Base {
   is_example: boolean
   due_date: string | null // YYYY-MM-DD，工作区时区的自然日
   start_time: string | null // HH:MM，timezone 所指时区的本地时刻
+  end_date?: string | null // 跨日任务的结束日期，省略或空值为同日
   end_time: string | null
   timezone: string
   remind_before: number | null // 提前分钟数，0 为准时。仅用于有开始时刻的任务
@@ -112,5 +115,5 @@ export interface Capabilities {
 }
 
 /** 整组提交、整组比较的排期字段。 */
-export const SCHEDULE = ['due_date', 'start_time', 'end_time', 'timezone', 'remind_before', 'remind_time', 'repeat', 'repeat_anchor'] as const
+export const SCHEDULE = ['due_date', 'end_date', 'start_time', 'end_time', 'timezone', 'remind_before', 'remind_time', 'repeat', 'repeat_anchor'] as const
 export type Schedule = Pick<Task, (typeof SCHEDULE)[number]>

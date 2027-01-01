@@ -112,3 +112,18 @@ async def test_other_workspace_is_invisible(ws, make_user):
     with pytest.raises(OpError) as e:
         await ws(rules.trash_task, row["id"])
     assert e.value.error["code"] == "missing" and "别人的" not in str(e.value)
+
+
+async def test_cross_day_repeat_and_move(ws):
+    id, _ = await add(ws, title="夜班", due_date="2027-01-31", end_date="2027-02-02",
+                      start_time="23:30", end_time="02:15", repeat="monthly", remind_before=10)
+    done = tasks(await ws(rules.complete_task, id))
+    nxt = done[rules.successor_id(id)]
+    assert (nxt["due_date"], nxt["end_date"], nxt["start_time"], nxt["end_time"]) == (
+        "2027-02-28", "2027-03-02", "23:30", "02:15")
+    assert nxt["remind_before"] == 10
+    await ws(rules.reopen_task, id)
+    moved = tasks(await ws(rules.update_task, id, {"due_date": "2028-02-28"}))[id]
+    assert moved["end_date"] == "2028-03-01"
+    same_day = tasks(await ws(rules.update_task, id, {"end_date": None, "start_time": "01:30"}))[id]
+    assert same_day["end_date"] is None and same_day["end_time"] == "02:15"

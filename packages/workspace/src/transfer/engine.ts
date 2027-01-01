@@ -3,7 +3,7 @@ import { ENTITY_TYPES, RuleError, applyLocal, mergeChanges, newId } from '@tempo
 import type { EntityMap, EntityType, Mutation, State } from '@tempolist/domain'
 import { accountKey, listWorkspaces, openRepo, saveWorkspace } from '@tempolist/storage'
 import type { Repo, WorkspaceInfo } from '@tempolist/storage'
-import { ApiError, createApi } from '@tempolist/sync'
+import { ApiError, createApi, serverAddress } from '@tempolist/sync'
 import { create } from 'zustand'
 import { switchTo } from '../account/session'
 import { useApp } from '../store'
@@ -95,7 +95,8 @@ export async function outlook(target: Target, items: Items): Promise<Outlook | n
 // —— 流程 ——
 
 async function client(target: Target) {
-  const token = target.grant?.token ?? (await listWorkspaces()).find((w) => w.key === target.key)?.token
+  const token = target.grant?.token ?? (await listWorkspaces()).find((w) => w.key === target.key && w.server_url === target.server)?.token
+  if (!token) throw new ApiError(401, 'unauthorized', '请重新登录目标站点')
   return createApi(target.server, token)
 }
 type Call = <T = unknown>(method: string, path: string, body?: unknown) => Promise<T>
@@ -247,7 +248,13 @@ export function restore(s: State, seen: Record<string, string>, incoming: Items,
     if (p.actions[key] === 'create') out.push({ entity, id, action: 'create', changes })
     if (p.actions[key] === 'replace') {
       const row = s[entity][id] as EntityMap[EntityType]
-      out.push({ entity, id, action: 'update', base_version: row.version, changes, base: target.get(key)!.data as Mutation['base'] })
+      const previous = target.get(key)!.data
+      const defaults = entity === 'task' ? {
+        ...(previous.images || data.images ? { images: [] } : {}),
+        ...(previous.end_date || data.end_date ? { end_date: null } : {}),
+      } : {}
+      out.push({ entity, id, action: 'update', base_version: row.version,
+        changes: { ...defaults, ...changes }, base: { ...defaults, ...previous } as Mutation['base'] })
     }
   }
   const problem = check(collect(mergeChanges(s, applyLocal(s, out))))
@@ -262,6 +269,8 @@ const base64url = (b: Uint8Array) => btoa(String.fromCharCode(...b)).replace(/\+
 
 /** 记下本次请求并返回目标站的授权页地址。 */
 export async function authorizeUrl(source: Source, server: string, site_name: string): Promise<string> {
+  serverAddress(location.origin)
+  if (serverAddress(server).origin !== server) throw new RuleError('bad_address', '请填写目标站点的根地址')
   const verifier = base64url(crypto.getRandomValues(new Uint8Array(32)))
   const state = newId()
   await withRepo(source.info!, (r) => r.setMeta('handshake', { server, site_name, state, verifier } satisfies Handshake))

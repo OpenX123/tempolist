@@ -1,4 +1,4 @@
-import { fromMinutes, toMinutes } from '@tempolist/domain'
+import { addDays, diffDays, fromMinutes, toMinutes } from '@tempolist/domain'
 import type { Task } from '@tempolist/domain'
 import { useEffect, useRef, useState } from 'react'
 import type { MouseEvent, PointerEvent, RefObject } from 'react'
@@ -10,19 +10,50 @@ const LAST = 1439 // 时刻最晚为 23:59
 const LONG_PRESS = 370
 
 /** 落点即排期改动。没有的字段保持不变，例如在月视图改日期时保留时刻。 */
-export interface Drop { due_date: string; start_time?: string | null; end_time?: string | null }
+export interface Drop { due_date: string; end_date?: string | null; start_time?: string | null; end_time?: string | null }
 export type Edge = 'start' | 'end'
 
 interface TimeDrop {
   at: number // 指针所在分钟
-  task?: Pick<Task, 'start_time' | 'end_time'>
+  task?: Pick<Task, 'start_time' | 'end_time'> & Partial<Pick<Task, 'due_date' | 'end_date'>>
+  origin?: string // 拖动开始所在的日期列，可能是跨日任务的后半段
   edge?: Edge
   hold?: number // 按下处距任务顶端的分钟数
   from?: number // 拖出新区间的起点
   least?: number
 }
-export function timeDrop(due_date: string, { at, task, edge, hold = 0, from = at, least = STEP }: TimeDrop): Drop {
+export function timeDrop(due_date: string, { at, task, edge, origin, hold = 0, from = at, least = STEP }: TimeDrop): Drop {
   const snap = (m: number, max = LAST) => Math.max(0, Math.min(max, Math.round(m / STEP) * STEP))
+  if (!task && origin && origin !== due_date) {
+    const a = snap(from), b = snap(at)
+    return origin < due_date
+      ? { due_date: origin, end_date: due_date, start_time: fromMinutes(a), end_time: fromMinutes(b) }
+      : { due_date, end_date: origin, start_time: fromMinutes(b), end_time: fromMinutes(a) }
+  }
+  if (task?.due_date && task.end_date && task.end_date > task.due_date) {
+    const span = diffDays(task.end_date, task.due_date)
+    const offset = origin ? diffDays(origin, task.due_date) : 0
+    if (!task.start_time || !task.end_time) {
+      // 多日全天改为计时，保留首末日期，并给末日分配一个小时。
+      const day = addDays(due_date, -offset)
+      const start = snap(at, 1380)
+      return { due_date: day, end_date: addDays(day, span), start_time: fromMinutes(start), end_time: fromMinutes(Math.min(LAST, start + 60)) }
+    }
+    if (edge) return {
+      due_date: task.due_date, end_date: task.end_date,
+      start_time: edge === 'start' ? fromMinutes(snap(at)) : task.start_time,
+      end_time: edge === 'end' ? fromMinutes(snap(at)) : task.end_time,
+    }
+    // 从续段按下时，距任务开头的分钟数要计入前几天。
+    const length = span * 1440 + toMinutes(task.end_time) - toMinutes(task.start_time)
+    const elapsed = offset ? offset * 1440 - toMinutes(task.start_time) : 0
+    const start = Math.round((at - hold - elapsed) / STEP) * STEP
+    const end = start + length
+    const day = addDays(due_date, Math.floor(start / 1440))
+    const last = addDays(due_date, Math.floor(end / 1440))
+    const clock = (n: number) => fromMinutes(((n % 1440) + 1440) % 1440)
+    return { due_date: day, end_date: day === last ? null : last, start_time: clock(start), end_time: clock(end) }
+  }
   let start: number
   let end: number | null
   if (task && edge) {
@@ -42,7 +73,7 @@ export function timeDrop(due_date: string, { at, task, edge, hold = 0, from = at
   return { due_date, start_time: fromMinutes(start), end_time: end === null ? null : fromMinutes(end) }
 }
 const sameDrop = (a: Drop | null, b: Drop | null): boolean =>
-  a?.due_date === b?.due_date && a?.start_time === b?.start_time && a?.end_time === b?.end_time
+  a?.due_date === b?.due_date && a?.end_date === b?.end_date && a?.start_time === b?.start_time && a?.end_time === b?.end_time
 
 interface Gesture {
   id: number; x: number; y: number; touch: boolean
@@ -93,9 +124,23 @@ export function useDrag(stage: RefObject<HTMLDivElement | null>, on: {
     const due_date = target?.dataset.calday
     let drop: Drop | null = null
     if (target && due_date) {
-      if (target.classList.contains('cal-col')) drop = timeDrop(due_date, { ...g, at: minuteAt(target, y), least: g.moved ? STEP : 60 })
-      else if (target.classList.contains('cal-cell')) drop = { due_date, start_time: null, end_time: null }
-      else drop = { due_date }
+      const origin = g.day?.dataset.calday
+      if (target.classList.contains('cal-col')) {
+        drop = timeDrop(due_date, {
+          ...g, origin: g.task || g.day?.classList.contains('cal-col') ? origin : undefined,
+          at: minuteAt(target, y), least: g.moved ? STEP : 60,
+        })
+      } else {
+        const offset = origin && g.task?.due_date && g.task.end_date ? diffDays(origin, g.task.due_date) : 0
+        drop = { due_date: offset ? addDays(due_date, -offset) : due_date }
+        if (target.classList.contains('cal-cell')) {
+          drop.start_time = drop.end_time = null
+          if (g.task?.end_time === '00:00' && g.task.end_date && g.task.due_date) {
+            const last = addDays(drop.due_date, diffDays(g.task.end_date, g.task.due_date) - 1)
+            drop.end_date = last === drop.due_date ? null : last
+          }
+        }
+      }
     }
     if (!sameDrop(g.drop, drop)) g.drop = drop
     const box = stage.current!.getBoundingClientRect()
@@ -116,7 +161,7 @@ export function useDrag(stage: RefObject<HTMLDivElement | null>, on: {
     handlers: {
       onPointerDown(e: PointerEvent) {
         const target = e.target as Element
-        if (e.button !== 0 || !e.isPrimary || target.closest('.cal-top,.cal-side')) return
+        if (e.button !== 0 || !e.isPrimary || target.closest('.cal-top,.cal-side,.cal-compare,[data-preview]')) return
         clearTimeout(gesture.current?.timer)
         clearTimeout(reset.current)
         skipClick.current = false

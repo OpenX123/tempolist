@@ -1,3 +1,5 @@
+import { AuthorizationResult, EntryResult } from '../account/AuthFrame'
+import sprout from '../sprout.svg'
 import type { Api } from '@tempolist/sync'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
@@ -66,10 +68,12 @@ function ToolChoices({ tools, picked, onPick }: { tools: Tool[]; picked: string[
 }
 
 /** 个人 AI 设置：接入指令、授权管理、个人令牌与配对码、操作记录。 */
-export function AiSettings() {
+export function AiSettings({ page, change }: { page?: string; change?: (page: string) => void } = {}) {
   const api = useAccountApi()
   const { data, error, reload } = useLoad<AiInfo>(api, AI)
-  const [tab, setTab] = useState<(typeof TABS)[number]>('接入 AI')
+  const [active, setActive] = useState<(typeof TABS)[number]>('接入 AI')
+  const tab = page === '授权与令牌' ? '授权管理' : page === '新建个人令牌' ? '个人令牌' : page === '操作记录' ? '操作记录' : page ? '接入 AI' : active
+  const setTab = (next: (typeof TABS)[number]) => change ? change(next === '授权管理' ? '授权与令牌' : next === '个人令牌' ? '新建个人令牌' : next) : setActive(next)
   return (
     <div className="settings aiPanel">
       <h2><button onClick={() => closePanel()}><Icon name="chevronleft" size={19} />AI 与同步</button><IconButton icon="x" label="关闭设置" onClick={closeAllPanels} /></h2>
@@ -247,13 +251,17 @@ function CallPage({ api, result, before }: { api: Api; result: string; before?: 
 interface Request { client_name: string; redirect_uri: string; redirect_host: string; account: string; tools: Tool[] }
 
 /** OAuth 授权确认页，由 account 在 /oauth/authorize 路由渲染。 */
-export default function OAuthConsent() {
+export default function OAuthConsent({ changeAccount }: { changeAccount?: () => void }) {
+  const [decision, setDecision] = useState<boolean>()
   const api = useAccountApi()
   const { data, error, reload } = useLoad<Request>(api, `/api/v2/oauth/request${location.search}`)
   const [choice, setPicked] = useState<string[]>()
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState('')
-  if (!data) return <div className="siteForm consent"><Waiting error={error} retry={reload} /></div>
+  if (decision !== undefined) return <AuthorizationResult allowed={decision} back={() => location.assign('/')} />
+  if (!data && error) return <EntryResult title={error.includes('过期') ? '授权请求已过期' : '无法确认授权'} note={error} action="重试" onAction={reload}/>
+  if (!data) return <div className="siteForm consent">
+      <div className="e-identity" aria-hidden="true"><img src={sprout} alt=""/><span>···</span><b><Icon name="plug" size={25}/></b></div><Waiting error={error} retry={reload} /></div>
   const picked = choice ?? defaults(data.tools)
   const answer = async (allow: boolean) => {
     setBusy(true)
@@ -262,25 +270,28 @@ export default function OAuthConsent() {
       const params = Object.fromEntries(new URLSearchParams(location.search))
       const { redirect } = await api!.request<{ redirect: string }>('POST', '/api/v2/oauth/approve', { ...params, allow, tools: allow ? picked : [] })
       location.assign(redirect)
+      setDecision(allow)
     } catch (e) {
       setFailed(why(e))
       setBusy(false)
     }
   }
   return (
-    <div className="siteForm consent">
-      <h2>{data.client_name} 请求访问你的清单</h2>
-      <dl>
-        <div><dt>账号</dt><dd>{data.account}</dd></div>
-        <div><dt>授权后返回 <b>{data.redirect_host}</b></dt><dd><code>{data.redirect_uri}</code></dd></div>
-      </dl>
-      <p className="siteNote">客户端名称由对方自行填写。只有你刚刚发起了连接时才继续。</p>
-      {data.tools.length ? <ToolChoices tools={data.tools} picked={picked} onPick={setPicked} />
-        : <p role="status">当前没有可授权的工具。请先在时序清单的「AI 与同步」中开启 AI 访问权限，再回到这里<button className="siteLink" onClick={reload}>重新检查</button></p>}
-      {failed && <p role="alert" className="siteError">{failed}</p>}
-      <button className="siteSubmit" disabled={busy || !picked.length} onClick={() => void answer(true)}>允许</button>
-      <button className="siteSecond" disabled={busy} onClick={() => void answer(false)}>拒绝</button>
-      <p className="siteNote">之后可以在「授权管理」中随时吊销。</p>
+    <div className="e-form">
+      <div className="e-identity" aria-hidden="true"><img src={sprout} alt=""/><span>···</span><b><Icon name="plug" size={25}/></b></div>
+      <div className="e-intro">
+        <h1 aria-label={data.client_name + ' 请求访问你的清单'}>允许访问你的清单？</h1>
+        <p>{data.client_name} 申请以下权限。名称由对方自行填写，请确认这是你刚刚发起的连接。</p>
+      </div>
+      <div className="e-account"><span>{data.account}</span>{changeAccount && <button className="e-link" disabled={busy} onClick={changeAccount}>切换账号</button>}</div>
+      {data.tools.length ? <div className="e-scopes"><ToolChoices tools={data.tools} picked={picked} onPick={setPicked} /></div>
+        : <p role="status">当前没有可授权的工具。请先在「AI 接入」中开启访问权限，再回到这里<button className="siteLink" onClick={reload}>重新检查</button></p>}
+      <p className="e-muted">授权后将返回 <b>{data.redirect_host}</b>，可在「AI 接入」中撤销授权。<code>{data.redirect_uri}</code></p>
+      {failed && <p role="alert" className="e-error">{failed}</p>}
+      <div className="e-pair">
+        <button className="e-secondary" disabled={busy} onClick={() => void answer(false)}>拒绝</button>
+        <button className="e-primary" disabled={busy || !picked.length} onClick={() => void answer(true)}>允许</button>
+      </div>
     </div>
   )
 }

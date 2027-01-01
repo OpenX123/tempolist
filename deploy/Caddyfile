@@ -1,8 +1,42 @@
+{
+	# 代理错误也可能附带完整请求，去除查询参数所在的 URI 和请求、响应头。
+	log default {
+		format filter {
+			wrap json
+			fields {
+				request>uri delete
+				request>headers delete
+				resp_headers delete
+			}
+		}
+	}
+	servers {
+		timeouts {
+			read_header 10s
+			read_body 120s
+			idle 2m
+		}
+		max_header_size 32KB
+	}
+}
+
 {$PUBLIC_URL} {
-	request_body {
+	@identity path /api/v2/setup /api/v2/auth/* /api/v2/admin/session* /api/v2/pair /api/v2/ai/pairing /api/v2/oauth/* /oauth/*
+	@bulk path /api/v2/operations /api/v2/imports /api/v2/imports/* /api/v2/transfer/*
+	@other not path /api/v2/operations /api/v2/imports /api/v2/imports/* /api/v2/transfer/* /api/v2/images
+	request_body @identity {
+		max_size 65536
+	}
+	request_body @other {
+		max_size 1048576
+	}
+	request_body /api/v2/images {
+		max_size 20MB
+	}
+	request_body @bulk {
 		max_size 32MB
 	}
-	# 事件流不压缩、不缓冲，每次写出立即送达客户端
+	# 事件流不压缩、不缓冲，不设响应总时限。
 	@compress not path /api/v2/events /mcp
 	encode @compress zstd gzip
 	reverse_proxy app:8000 {

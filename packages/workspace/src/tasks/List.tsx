@@ -1,9 +1,10 @@
 import { groupTasks, inScope, isActive, isStatusScope, sortTasks } from '@tempolist/domain'
 import type { Group } from '@tempolist/domain'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { groupTitle } from '../board/columns'
+import { openQuickAdd, AddBar } from '../quick/QuickAdd'
+import { columnDraft, groupTitle } from '../board/columns'
 import { setPrefs, useApp } from '../store'
-import { Icon, useMobile } from '../ui'
+import { Icon, IconButton, useMobile } from '../ui'
 import { listing } from './actions'
 import { TaskRow } from './TaskRow'
 
@@ -33,6 +34,9 @@ export function useBlocks(board: boolean): Block[] {
 
 function GroupBar({ block }: { block: Block }) {
   const title = useApp((s) => (block.kind === 'done' ? '已完成' : groupTitle(s.state, block as Group, s.today)))
+  const list = useApp(s => block.kind === 'list' && block.value ? s.state.list[block.value] : undefined)
+  const special = useApp(s => isStatusScope(s.scope))
+  const draft = block.kind === 'done' || special ? null : columnDraft(block as Group)
   const multi = useApp((s) => s.multi)
   const all = useMemo(() => {
     const picked = new Set(multi)
@@ -47,10 +51,15 @@ function GroupBar({ block }: { block: Block }) {
     useApp.setState({ multi: all ? multi.filter((id) => !own.has(id)) : [...new Set([...multi, ...own])] })
   }
   return (
+    <div className={`groupHeading ${block.kind}`}>
     <button type="button" className="groupbar" aria-expanded={!block.shut} onClick={click}>
       {multi && <span className={`selround ${all ? 'yes' : ''}`} />}
-      <Icon name={block.shut ? 'chevronright' : 'chevrondown'} size={14} /><b>{title}</b><small>{block.tasks.length}</small>
+      <Icon name={block.shut ? 'chevronright' : 'chevrondown'} size={14} />
+      {(list || block.kind === 'overdue') && <i style={{ background: list?.color ?? 'var(--red)' }} />}
+      <b>{list?.name ?? title}</b><small>{block.tasks.length}</small>
     </button>
+    {!multi && draft && <IconButton icon="plus" label={`添加至${list?.name ?? title}`} size={17} onClick={() => openQuickAdd(draft)} />}
+    </div>
   )
 }
 
@@ -63,6 +72,7 @@ export function TaskList({ blocks, empty }: { blocks: Block[]; empty: string }) 
   const mobile = useMobile()
   const notes = useApp((s) => s.prefs.showDescription)
   const selectedId = useApp((s) => s.selectedId)
+  const canAdd=useApp(s=>!isStatusScope(s.scope)&&!s.multi)
   const box = useRef<HTMLDivElement>(null)
   const [view, setView] = useState({ top: 0, height: innerHeight })
   const [focused, setFocused] = useState<string | null>(null)
@@ -130,6 +140,7 @@ export function TaskList({ blocks, empty }: { blocks: Block[]; empty: string }) 
           })}
         </div>
       )}
+      {!mobile&&canAdd&&<AddBar/>}
     </div>
   )
 }

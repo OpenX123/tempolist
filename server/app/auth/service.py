@@ -1,15 +1,14 @@
 """账号、会话与一次性码。管理后台也从这里签发邀请码和重置码。"""
-import asyncio
 import re
 import secrets
 from uuid import uuid4
 
 from sqlalchemy import select, text, update
 
-from ..core.security import hash_password
+from ..core.security import hash_password, run_password_work
 from ..core.site import get_site, set_site
 from ..core.util import digest, new_secret, now_iso
-from ..models import Invite, PasswordReset, Session, User, Workspace
+from ..models import Credential, Invite, OAuthCode, PairingCode, PasswordReset, Session, TransferGrant, User, Workspace
 
 SESSION_DAYS = 90
 ROLES = ("admin", "standard", "readonly", "web", "disabled")
@@ -51,7 +50,7 @@ async def create_user(s, *, email: str, name: str, password: str, role: str, ver
                       timezone: str = "Asia/Shanghai"):
     """建账号并附带个人工作区。邮箱唯一性由数据库约束保证。"""
     user = User(id=str(uuid4()), email=email.strip().lower(), name=name,
-                password_hash=await asyncio.to_thread(hash_password, password),
+                password_hash=await run_password_work(hash_password, password),
                 role=role, mcp_mode="read", email_verified=verified, created_at=now_iso())
     s.add(user)
     await s.flush()
@@ -61,12 +60,13 @@ async def create_user(s, *, email: str, name: str, password: str, role: str, ver
     return user, workspace
 
 
-async def open_session(s, user: User, device_id: str, device_name: str = "") -> str:
+async def open_session(s, user: User, device_id: str, device_name: str = "", *, management: bool = False) -> str:
     """返回明文令牌，仅此一次。库里只存摘要。"""
-    token = new_secret("ts_")
+    token = new_secret("ta_" if management else "ts_")
     user.last_seen_at = now_iso()
     s.add(Session(id=str(uuid4()), user_id=user.id, token_hash=digest(token), device_id=device_id,
-                  device_name=device_name[:80], created_at=now_iso(), expires_at=now_iso(days=SESSION_DAYS)))
+                  device_name=device_name[:80], created_at=now_iso(), admin_verified_at=now_iso() if management else None,
+                  expires_at=now_iso(hours=8) if management else now_iso(days=SESSION_DAYS)))
     await s.flush()
     return token
 
@@ -109,12 +109,25 @@ async def use_reset(s, user_id: str, code: str, *kinds: str) -> bool:
 
 async def set_password(s, user: User, password: str, keep_session: str = ""):
     """改密码后其他会话和未用的重置码一并作废。"""
-    user.password_hash = await asyncio.to_thread(hash_password, password)
+    user.password_hash = await run_password_work(hash_password, password)
+    await revoke_access(s, [user.id], keep_session=keep_session, include_grants=not keep_session)
+
+
+async def revoke_access(s, ids: list[str], *, keep_session: str = "", include_grants: bool = True):
+    """调用方已锁定账号。找回、紧急撤销和停用同时收回已发及待兑换授权。"""
     now = now_iso()
-    await s.execute(update(Session).where(Session.user_id == user.id, Session.id != keep_session, Session.revoked_at.is_(None))
-                    .values(revoked_at=now))
-    await s.execute(update(PasswordReset).where(PasswordReset.user_id == user.id, PasswordReset.kind != "verify",
-                                                PasswordReset.used_at.is_(None)).values(used_at=now))
+    await s.execute(update(Session).where(Session.user_id.in_(ids), Session.id != keep_session,
+                                          Session.revoked_at.is_(None)).values(revoked_at=now))
+    resets = update(PasswordReset).where(PasswordReset.user_id.in_(ids), PasswordReset.used_at.is_(None))
+    if not include_grants:
+        resets = resets.where(PasswordReset.kind != "verify")
+    await s.execute(resets.values(used_at=now))
+    if include_grants:
+        for model in (Credential, PairingCode):
+            await s.execute(update(model).where(model.user_id.in_(ids), model.revoked_at.is_(None)).values(revoked_at=now))
+        await s.execute(update(OAuthCode).where(OAuthCode.user_id.in_(ids), OAuthCode.used_at.is_(None)).values(used_at=now))
+        await s.execute(update(TransferGrant).where(TransferGrant.user_id.in_(ids),
+                                                   TransferGrant.expires_at > now).values(expires_at=now))
 
 
 async def workspace_of(s, user_id: str) -> Workspace:

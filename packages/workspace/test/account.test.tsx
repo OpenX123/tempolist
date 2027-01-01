@@ -16,6 +16,13 @@ vi.mock('@tempolist/storage', async () => {
   return {
     listWorkspaces: async () => disk.list.map((w) => ({ ...w })),
     saveWorkspace: async (info: WorkspaceInfo) => { disk.list = [...disk.list.filter((w) => w.key !== info.key), info] },
+    saveTimezone: async (info: WorkspaceInfo, timezone: string) => {
+      disk.list = disk.list.map(w => w.key === info.key ? { ...w, timezone } : w)
+    },
+    logoutWorkspace: async (info: WorkspaceInfo, clear: boolean) => {
+      disk.list = clear ? disk.list.filter(w => w.key !== info.key)
+        : disk.list.map(w => w.key === info.key ? { ...w, token: null, auth: 'locked' } : w)
+    },
     getActiveKey: async () => disk.active,
     setActiveKey: async (key: string) => { disk.active = key },
     deviceId: async () => 'device-1',
@@ -218,10 +225,67 @@ test('切换时先停旧同步并关闭旧库，再打开目标', async () => { 
   expect(useApp.getState().panels).toEqual([])
 })
 
+test.each(['login', 'register', 'reset', 'setup'])('打开陌生站点的 %s 链接需先明确确认实际地址', async (page) => {
+  const server = 'https://custom.example.test:8443'
+  api.handle = () => site({ setup_done: page !== 'setup' })
+  start('/#/' + page + '?' + new URLSearchParams({ server }))
+  await screen.findByText(server)
+  expect(screen.queryByRole('textbox')).toBeNull()
+  expect(screen.queryByLabelText('密码')).toBeNull()
+  expect(api.calls).toHaveLength(0)
+  await user.click(screen.getByRole('button', { name: '确认并继续' }))
+  await field('邮箱')
+  expect(api.calls.map(c => c.server)).toEqual([server])
+})
+
+test('非回环 HTTP 和带用户信息的地址在连接前明确拒绝', async () => {
+  for (const server of ['http://work.example.com', 'https://user@work.example.com', 'http://localhost.example.com']) {
+    start('/#/login?' + new URLSearchParams({ server }))
+    await screen.findByRole('alert')
+    expect(screen.queryByLabelText('密码')).toBeNull()
+    expect(api.calls).toHaveLength(0)
+    cleanup()
+  }
+})
+
+test('授权页不能仅凭实例编号把其他域名的令牌发给本站', async () => {
+  disk.list = [account({ server_url: 'https://work.example.com' })]
+  start('/oauth/authorize?client_id=c1')
+  await field('密码')
+  expect(api.calls.some(c => c.token)).toBe(false)
+})
+
+test('其他站点即使返回相同身份也不能接管原工作区', async () => {
+  const old = account({ server_url: 'https://old.example.com' })
+  disk.list = [old]
+  start('/#/login?server=https://other.example.com&email=a@example.com')
+  await user.click(await screen.findByRole('button', { name: '确认并继续' }))
+  await user.type(await field('密码'), 'long enough')
+  await user.click(screen.getByRole('button', { name: '登录' }))
+  expect((await screen.findByRole('alert')).textContent).toContain('工作区已绑定其他站点')
+  expect(disk.list).toEqual([old])
+  expect(disk.active).toBeNull()
+})
+
+test('同域名升级 HTTPS 后重新登录沿用本机工作区', async () => {
+  const old = account({ server_url: 'http://work.example.com', token: 'old' })
+  disk.list = [old]
+  disk.states[old.key] = withTask()
+  start('/#/login?server=https://work.example.com&email=a@example.com')
+  await user.click(await screen.findByRole('button', { name: '确认并继续' }))
+  await user.type(await field('密码'), 'long enough')
+  await user.click(screen.getByRole('button', { name: '登录' }))
+  await screen.findByText('工作区 ' + old.key)
+  expect(disk.list).toEqual([account({ server_url: 'https://work.example.com' })])
+  expect(useApp.getState().state.task.t1.title).toBe('本地任务')
+  expect(api.calls.every(c => c.server === 'https://work.example.com' && !c.token)).toBe(true)
+})
+
 test('同邮箱在另一站点登录另存一份身份', async () => { // ACC-05
   disk.list = [account()]
   api.handle = (server, call) => (call === 'GET /capabilities' ? site({ instance_id: server === HOME ? 'site-1' : 'site-2' }) : signedIn('u1', 'site-2'))
   start(`/#/login?server=${encodeURIComponent('https://work.example.com')}&email=a@example.com`)
+  await user.click(await screen.findByRole('button', { name: '确认并继续' }))
   await user.type(await field('密码'), 'long enough')
   await user.click(screen.getByRole('button', { name: '登录' }))
   await screen.findByText('工作区 site-2/u1/w-u1')
@@ -258,21 +322,76 @@ test('同步中途发现会话失效也会提示', async () => {
   await screen.findByText(/账号已停用/)
 })
 
-test('退出登录只作废会话，说明并保留本机内容', async () => {
+test('默认退出登录锁定缓存，有未同步任务时禁止清除', async () => {
   disk.list = [account()]
   start()
   await screen.findByText('工作区 site-1/u1/w-u1')
   act(() => { useApp.setState({ sync: { ...useApp.getState().sync, pending: 3 } }); openAccounts() })
   await user.click(await screen.findByRole('button', { name: '退出登录' }))
   await screen.findByText(/3 项还没上传/)
+  expect((screen.getByRole('checkbox', { name: /清除/ }) as HTMLInputElement).disabled).toBe(true)
   await user.click(screen.getAllByRole('button', { name: '退出登录' }).at(-1)!)
   await screen.findByText('工作区 local-1')
-  await waitFor(() => expect(disk.list.find((w) => w.kind === 'account')).toMatchObject({ key: 'site-1/u1/w-u1', token: null, auth: 'expired' }))
+  await waitFor(() => expect(disk.list.find((w) => w.kind === 'account')).toMatchObject({ key: 'site-1/u1/w-u1', token: null, auth: 'locked' }))
   expect(api.calls).toMatchObject([{ call: 'POST /auth/logout', token: 'token-u1' }])
   act(() => openAccounts())
   await screen.findByText(/已退出登录/, { selector: 'small' })
-  await user.click(screen.getByRole('button', { name: /小站/ })) // 仍能离线查看本机副本
+  await user.click(screen.getByRole('button', { name: /小站/ }))
+  await field('密码')
+  expect(disk.log.filter(x => x === 'open site-1/u1/w-u1')).toHaveLength(1)
+})
+
+test('启动时不会打开旧版已退出的缓存', async () => {
+  disk.list = [account({ auth: 'expired', token: null }), local()]
+  disk.active = disk.list[0].key
+  start()
+  await screen.findByText('工作区 local-x')
+  expect(disk.log).not.toContain('open site-1/u1/w-u1')
+})
+
+test('其他标签退出后立即离开原账号，恢复冻结页面也会重新核对', async () => {
+  disk.list = [account(), local()]
+  start()
   await screen.findByText('工作区 site-1/u1/w-u1')
+  disk.list = [account({ auth: 'locked', token: null }), local()]
+  const channel = new BroadcastChannel('tempolist:sign-out')
+  channel.postMessage(account().key)
+  channel.close()
+  await screen.findByText('工作区 local-x')
+  expect(disk.log).toContain('close site-1/u1/w-u1')
+  disk.list = [account(), local()]
+  act(() => openAccounts())
+  await user.click(await screen.findByRole('button', { name: /小站/ }))
+  await screen.findByText('工作区 site-1/u1/w-u1')
+  disk.list = [local()]
+  window.dispatchEvent(new Event('pageshow'))
+  await screen.findByText('工作区 local-x')
+})
+
+test('浏览器拒绝创建广播通道时仍可启动，切回窗口重新核对锁定状态', async () => {
+  vi.stubGlobal('BroadcastChannel', class { constructor() { throw new Error('denied') } })
+  try {
+    disk.list = [account(), local()]
+    start()
+    await screen.findByText('工作区 site-1/u1/w-u1')
+    disk.list = [account({ auth: 'locked', token: null }), local()]
+    window.dispatchEvent(new Event('focus'))
+    await screen.findByText('工作区 local-x')
+  } finally { vi.unstubAllGlobals() }
+})
+
+test('退出时可明确选择仅清除本机账号数据', async () => {
+  disk.list = [account(), local()]
+  start()
+  await screen.findByText('工作区 site-1/u1/w-u1')
+  act(() => openAccounts())
+  await user.click(await screen.findByRole('button', { name: '退出登录' }))
+  const clear = screen.getByRole('checkbox', { name: /清除/ }) as HTMLInputElement
+  expect(clear.checked).toBe(false)
+  await user.click(clear)
+  await user.click(screen.getByRole('button', { name: '退出并清除' }))
+  await screen.findByText('工作区 local-x')
+  expect(disk.list).toEqual([local()])
 })
 
 test('初始化向导建立站点并登录', async () => { // ACC-01
@@ -320,6 +439,7 @@ test('重置链接带入邮箱和重置码，未配置邮件时指向管理员',
   start('/#/reset?email=a%2Bb%40example.com&code=AAAA-BBBB-CCCC')
   expect((await field('邮箱') as HTMLInputElement).value).toBe('a+b@example.com')
   expect((await field('重置码') as HTMLInputElement).value).toBe('AAAA-BBBB-CCCC')
+  expect(screen.getByText('重置后将退出所有设备并撤销 AI 和迁移授权')).toBeTruthy()
   await screen.findByText(/管理员/)
   expect(screen.queryByRole('button', { name: /发送/ })).toBeNull()
   api.handle = (_, call) => (call === 'GET /capabilities' ? site() : null)
@@ -379,6 +499,7 @@ test('添加服务器先核对地址', async () => {
   await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/不是时序清单/))
   api.handle = (server, call) => (server === 'https://work.example.com' ? site({ setup_done: false }) : down(server, call, null))
   await user.type(await field('服务器地址'), '{Enter}')
+  await user.click(await screen.findByRole('button', { name: '确认并继续' }))
   await field('初始化码')
   expect(new URLSearchParams(location.hash.split('?')[1]).get('server')).toBe('https://work.example.com')
   await user.click(screen.getByRole('button', { name: '返回' }))
@@ -395,4 +516,39 @@ test('本机存储打不开时说明并可重试', async () => {
   Object.defineProperty(disk, 'states', { configurable: true, writable: true, value: states })
   await user.click(screen.getByRole('button', { name: '重试' }))
   await screen.findByText('工作区 local-x')
+})
+
+test('后台指定的默认站点只影响新登录，不把已有授权转发到其他服务器', async () => {
+  api.handle = (server, call) => call === 'GET /capabilities'
+    ? site({ login_origin: server === HOME ? 'https://login.example.com' : 'https://ignored.example.com' })
+    : signedIn()
+  start('/#/login')
+  await screen.findByText('https://login.example.com')
+  expect(api.calls.map(c => c.server)).toEqual([HOME])
+  await user.click(screen.getByRole('button', { name: '确认并继续' }))
+  await field('密码')
+  expect(api.calls.map(c => c.server)).toEqual([HOME, 'https://login.example.com'])
+  expect(screen.queryByLabelText('服务器地址')).toBeNull()
+  cleanup()
+  api.calls = []
+  start('/oauth/authorize?client_id=test')
+  await field('密码')
+  expect(new Set(api.calls.map(c => c.server))).toEqual(new Set([HOME]))
+  expect(screen.queryByText('自部署登录')).toBeNull()
+})
+
+test('拒绝后台改址后留在初始站点，不再次跟随改址', async () => {
+  api.handle = () => site({ login_origin: 'https://new.example.com' })
+  start('/#/register')
+  await user.click(await screen.findByRole('button', { name: '切回默认' }))
+  await field('密码')
+  expect(api.calls.map(c => c.server)).toEqual([HOME, HOME])
+})
+
+test('默认站点无法连接时可以直接使用本地工作区', async () => {
+  api.handle = () => { throw new TypeError('offline') }
+  start('/#/login')
+  await screen.findByRole('alert')
+  await user.click(screen.getByRole('button', { name: '仅在本机使用' }))
+  await screen.findByText('工作区 local-0')
 })

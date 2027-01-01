@@ -55,7 +55,7 @@ async def test_only_admin_can_reach_any_route(app, make_user, http):  # ADM-01
     before = await roles_of(app)
     paths = app.openapi()["paths"]
     routes = [(m.upper(), p.replace("{id}", outsiders[0].id))
-              for p, ops in paths.items() if p.startswith(API) for m in ops]
+              for p, ops in paths.items() if p.startswith(API) for m in ops if (p, m) != (API + "/session", "post")]
     assert len(routes) >= 14
     for method, path in routes:
         body = {"role": "admin", "ids": [outsiders[0].id], "rate_limit": 9} if method in ("POST", "PATCH") else None
@@ -113,15 +113,16 @@ async def test_batch_logs_each_changed_user(app, team):  # ADM-02
 
 
 async def test_two_admins_cannot_remove_each_other(app, make_user):
-    x, y = await make_user("x@example.com", "admin"), await make_user("y@example.com", "admin")
-    for _ in range(5):
+    for n in range(5):
+        x, y = await make_user(f"x{n}@example.com", "admin"), await make_user(f"y{n}@example.com", "admin")
         results = await asyncio.gather(x.client.patch(f"{API}/users/{y.id}", json={"role": "standard"}),
                                        y.client.patch(f"{API}/users/{x.id}", json={"role": "standard"}))
-        assert sorted(r.status_code for r in results) == [200, 403]
+        assert sorted(r.status_code for r in results) in ([200, 403], [200, 401])
         roles = await roles_of(app)
-        assert sorted(roles.values()) == ["admin", "standard"]
+        assert sorted([roles[x.id], roles[y.id]]) == ["admin", "standard"]
         keeper, other = (x, y) if roles[x.id] == "admin" else (y, x)
         assert (await keeper.client.patch(f"{API}/users/{other.id}", json={"role": "admin"})).status_code == 200
+        assert (await other.client.get(API + "/overview")).status_code == 401, "重新提权不恢复旧管理会话"
 
 
 async def test_disable_cuts_cloud_access_but_keeps_data(app, team):  # ACC-06
@@ -395,3 +396,16 @@ async def test_change_rolls_back_with_its_log(app, team, monkeypatch):
     async with app.state.db.read() as s:
         assert (await s.get(User, team.a.id)).role == "standard"
         assert await s.scalar(select(func.count()).select_from(Session).where(Session.revoked_at.is_not(None))) == 0
+
+
+async def test_default_login_origin(team):
+    client = team.boss.client
+    path = API + "/settings"
+    for bad in ("http://example.org", "https://example.org/path", "https://me@example.org",
+                "https://example.org?query", "https://example.org#hash", "https://example.org\\evil"):
+        assert (await client.patch(path, json={"login_origin": bad})).status_code == 422
+    for value in ("https://login.example.org/", ""):
+        expected = value.rstrip("/")
+        saved = await client.patch(path, json={"login_origin": value})
+        assert saved.json()["login_origin"] == expected
+        assert (await client.get("/api/v2/capabilities")).json()["login_origin"] == expected

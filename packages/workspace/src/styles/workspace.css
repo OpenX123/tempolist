@@ -1,0 +1,206 @@
+/* 同一套工作区结构承载所有外观。 */
+@media(min-width:761px) and (max-width:1290px){
+ :root{--sidebar-size:205px;--rw:293px}
+ #app .rightPane{width:var(--rw)}
+}
+body{font:14px/1.45 -apple-system,BlinkMacSystemFont,"Inter","PingFang SC","Microsoft Yahei",sans-serif;letter-spacing:.01em;-webkit-font-smoothing:antialiased}
+#app,#workspace{background:var(--bg);border-radius:0}
+#app .ib{border-radius:6px;width:30px;height:30px}
+.deskNav,.compactNav{display:flex;flex-direction:column;flex:none;width:var(--sidebar-size,220px);border-right:1px solid var(--line);height:100%;user-select:none}
+.deskNav header,.deskNav footer,.deskNav .userlink,.deskNav .mod,.compactNav .mod,.viewModes,.viewModes button,.newTask,.searchBox header{display:flex;align-items:center;gap:7px}
+.deskNav header{height:57px;flex:none;padding:0 12px 0 17px;font-size:15px;letter-spacing:.03em}
+.deskNav header b,.deskNav .userlink,.navBody{flex:1;min-width:0}
+.navBody{min-height:0;overflow:auto;scrollbar-width:none}
+.navBody nav{margin:1px 12px 0;padding-bottom:14px;border-bottom:1px solid var(--navLine)}
+.deskNav .mod,.deskNav .sidebar .si{width:100%;height:31px;min-height:0;padding:0 10px;gap:10px;font-size:13px;border-radius:6px;color:inherit;display:flex;align-items:center;background:none}
+.deskNav .mod svg,.deskNav .si .sicon,.deskNav .ib{color:var(--muted)}
+.deskNav .mod kbd{margin-left:auto;font:11px inherit;color:var(--muted)}
+.deskNav .sidebar{width:100%;border:0;background:none;color:inherit;overflow:visible;padding:12px;height:auto}
+.deskNav .sidebar .sg{margin:12px 0 0;padding-top:12px;border-top:1px solid var(--line)}
+.deskNav .sidebar .shead{padding-left:4px;font-size:12px}
+.deskNav .sidebar .si{margin-bottom:0}
+.deskNav .sidebar .si .sicon{width:17px}
+.deskNav .sidebar .si small{color:var(--muted);font-size:12px}
+#app .deskNav .sidebar .si.chosen{background:var(--navSelect);color:var(--navActive)}
+.deskNav .sidebar .si:hover:not(.chosen),.deskNav .userlink:hover,.deskNav .ib:hover{background:var(--hover);color:inherit}
+.deskNav footer{padding:9px 10px;min-height:51px;gap:1px;border-top:1px solid var(--line)}
+.deskNav .userlink{font-size:12px;min-width:0;padding:4px;border-radius:5px}
+.userlink b{border-radius:50%;background:#e7dcca;color:#735631;display:grid;place-items:center;width:25px;height:25px;flex:none}
+.compactNav{width:54px;padding-block:14px;align-items:center;background:var(--side);gap:14px}
+.compactNav .mod{flex-direction:column;font-size:11px;gap:3px}
+.compactNav .mod.on{color:var(--accent)}
+#app .taskspace{background:var(--bg);min-width:0;flex:1}
+#app .mainHead:not(.batchHead){height:62px;display:flex;align-items:center;padding:0 20px;gap:5px;flex:none}
+.mainHead h1{font-size:19px;margin:0 4px;letter-spacing:-.4px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.countPill{background:var(--soft);color:var(--muted);border-radius:5px;padding:2px 6px;font-size:12px}
+.mainHead .headops{display:flex;align-items:center;margin-left:auto;gap:5px}
+#app .newTask{background:var(--accent);color:var(--buttonInk);gap:4px;font-size:13px;height:30px;padding:0 11px 0 8px;border-radius:6px;white-space:nowrap;margin-left:6px}
+.viewModes{height:38px;padding-inline:clamp(18px,3.8%,52px);flex:none;gap:18px;border-bottom:1px solid var(--line)}
+.viewModes button{height:38px;font-size:13px;padding:0 3px;color:var(--muted);border-bottom:2px solid transparent}
+.viewModes small{margin-left:auto;color:var(--muted)}
+.taskspace .taskscroll{padding:0 clamp(18px,3.8%,52px) 70px}
+.taskscroll>.gblock{margin-top:18px;background:transparent;border-radius:0}
+.taskscroll .groupbar{background:transparent;justify-content:flex-start;gap:8px;font-size:13px}
+.groupbar b{color:var(--fg)}
+.taskscroll>.gblock .taskrow{min-height:46px;padding:10px 4px;gap:9px;font-size:14px;background:transparent}
+.taskscroll .taskrow:is(:hover,.picked){background:var(--hover)}
+.taskspace .addbar{margin:14px 0;background:var(--soft);border-radius:6px;color:var(--muted)}
+.rightPane{width:clamp(302px,22.7vw,370px)}
+.trashNotice{background:var(--side);color:var(--red);padding:9px 16px;font-size:13px}
+.searchBox{width:min(540px,90vw);padding:12px;max-height:68dvh;overflow:auto}
+.searchBox header{position:sticky;top:-12px;padding:12px;background:var(--bg);border-bottom:1px solid var(--line);z-index:1}
+.searchBox input{flex:1;min-width:0}
+.searchBox small{color:var(--muted);margin-left:auto;white-space:nowrap}
+.searchBox .chosen{background:var(--active)}
+.searchBox p{padding:22px;color:var(--muted)}
+/* 首次同步时沿用已有壳层。 */
+.loadList{flex:1;padding:32px 4%;color:var(--muted)}
+.skeleton{display:grid;gap:26px;margin-bottom:22px}
+.skeleton i{height:13px;border-radius:6px;width:55%;background:linear-gradient(105deg,var(--soft) 32%,var(--line) 50%,var(--soft) 68%) 100% 0/220% 100%;animation:loadShine 1.55s ease-in-out infinite}
+.skeleton i:nth-child(3n){width:38%}.skeleton i:nth-child(3n+1){width:22%;height:18px}
+@keyframes loadShine{to{background-position:-100% 0}}
+@keyframes revealPanel{from{opacity:0;translate:0 5px}to{opacity:1;translate:0}}
+@media(prefers-reduced-motion:no-preference){
+ .taskspace,.deskNav .sidebar,.rightPane .detail{animation:revealPanel .18s cubic-bezier(.2,.76,.23,1)}
+ :is(button,.deskNav,.mainHead,.taskspace,.sidebar,.viewModes){transition:background-color .15s,color .15s,border-color .15s,box-shadow .15s}
+}
+:root[data-reduced-motion=yes] *,:root[data-reduced-motion=yes] *:before,:root[data-reduced-motion=yes] *:after{transition:none!important;animation:none!important;scroll-behavior:auto!important}
+@media(prefers-reduced-motion:reduce){.skeleton i{animation:none}}
+:root[data-density=紧凑] .taskscroll>.gblock .taskrow{min-height:39px;padding-block:6px}
+:root[data-density=宽松] .taskscroll>.gblock .taskrow{min-height:54px;padding-block:14px}
+@media(max-width:760px){
+ #app{--bottom:calc(59px + var(--safe-bottom))}
+ #app .tabs{height:var(--bottom);display:flex;background:var(--bg);border-top:1px solid var(--line);justify-content:space-around}
+ #app .tabs .mod{display:flex;align-items:center;justify-content:center;flex-direction:column;font-size:11px;color:var(--muted);gap:4px;width:25%}
+ #app .tabs .mod.on{color:var(--accent)}
+ #app .mainHead:not(.batchHead){padding:var(--safe-top) 12px 0;height:calc(55px + var(--safe-top));gap:1px}
+ .mainHead h1{font-size:17px}
+ .mainHead .headops{gap:1px}
+ #app .newTask{padding:0;width:30px;justify-content:center;border-radius:50%}
+ .newTask span,.countPill{display:none}
+ .taskspace .taskscroll{padding-inline:18px;padding-bottom:98px}
+ .taskscroll>.gblock .taskrow{min-height:54px}
+}
+
+.deskNav .mod,.deskNav .si{justify-content:flex-start}
+.mainHead h1{flex:0 1 auto}
+.headDate{color:var(--muted);padding-left:8px;font-size:12px;white-space:nowrap}
+
+@media(max-width:760px){.headDate{display:none}}
+
+.taskImages{display:flex;gap:6px;flex-wrap:wrap;align-items:center;color:var(--muted)}
+.taskImages .addImage{position:absolute;right:0;top:0;padding:4px}
+.taskImages small button{color:var(--accent);margin-left:8px}
+.taskThumb{width:100%;aspect-ratio:2.46;position:relative;margin-top:10px}
+.taskThumb>button:first-child{height:100%;width:100%;border-radius:6px;overflow:hidden;background:var(--hover);font-size:12px}
+.taskThumb button img{width:100%;height:100%;object-fit:cover}
+.taskThumb button[aria-label]{position:absolute;right:2px;top:2px;border-radius:50%;width:22px;height:22px;background:#000a;color:white}
+.taskThumb dialog{margin:auto;background:transparent;border:none}
+.taskThumb dialog::backdrop{background:#000a}
+.taskThumb dialog img{display:block;max-width:90vw;max-height:85vh}
+.moduleLoading{flex:1;align-content:start;padding:36px;animation:revealPanel .18s ease .1s backwards}
+@media(max-width:760px){
+ .under [aria-hidden=true]{visibility:hidden}
+ #app .swipe .taskrow.slid{background:var(--surface)}
+ #app .tabs{inset:auto 0 0;border-radius:0;box-shadow:none;padding-bottom:var(--safe-bottom);backdrop-filter:none}
+ #app .tabs .mod{flex:1;gap:3px;font-size:10px}
+ #app .mainHead :is(.headops,.ib){box-shadow:none;border:none;background:transparent}
+ #app .mainHead .newTask{border-radius:6px}
+ #app .taskscroll .gblock>.swipe{margin-inline:-8px}
+ #app .taskscroll .taskrow{display:grid;grid-template-columns:20px minmax(0,1fr);gap:2px 7px;padding:10px 8px;min-height:46px;line-height:1.5;align-items:start}
+ #app .taskscroll .taskrow:before{display:none}
+ #app .taskscroll .swipe+.swipe .taskrow:after{display:block;top:0;bottom:auto;left:37px;right:8px}
+ #app .taskscroll .taskrow .rowright{grid-column:2;display:flex;flex-wrap:wrap;max-width:100%;gap:2px 7px;font-size:11px;justify-content:flex-start}
+ #app .taskscroll .rowright .rd{font-size:11px}
+ #app .taskscroll .rowright .ttag{border-radius:4px;font-size:11px}
+ #app .taskscroll .rowright .rowdt:empty{display:none}
+ #app .taskscroll .rowright:not(:has(.ttag,.rd,.meta:not(:empty))){display:none}
+ #app .taskscroll .taskrow>.tick{align-self:start;margin-top:3px}
+}
+@media(prefers-reduced-motion:reduce){:root *,:root *:before,:root *:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+.taskThumb dialog img{cursor:zoom-in}
+.taskThumb dialog img.zoom{max-height:none;max-width:none;cursor:zoom-out}
+@media(hover:hover){.taskThumb>button[aria-label]{opacity:0}.taskThumb:is(:hover,:focus-within)>button[aria-label]{opacity:1}}
+
+/* 清单组合头、状态标记和命令菜单 */
+#app .deskNav .sidebar{padding:12px 10px}
+#app .deskNav .sidebar .shead .ib{opacity:1}
+#app .deskNav .sidebar .si .listDot{display:block;width:8px;height:8px;border-radius:50%;margin:0}
+#app .sidebar .si:has(.listDot) .sicon{width:8px}
+#app .deskNav .shead>button:first-child{font-size:12px;color:var(--muted);font-weight:600}
+.taskscroll>.gblock{padding:0;margin-top:18px}
+.groupHeading{display:flex;align-items:center;min-height:32px;margin-bottom:3px}
+.groupHeading .groupbar{flex:1;height:32px;min-width:0;padding:0;gap:8px}
+.groupHeading .groupbar i{flex:none;width:8px;height:8px;border-radius:2px}
+.groupHeading .groupbar b{flex:none;max-width:75%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.groupHeading.overdue .groupbar b{color:var(--red)}
+.groupHeading .ib{color:var(--muted)}
+.fixedList .groupHeading{margin:0}
+.taskscroll .rowFlag{display:flex;align-items:center;flex:none;margin-left:4px}
+.rowFlag svg{fill:currentColor;stroke-width:1}
+.taskscroll .rowright>.meta{display:flex;align-items:center;gap:4px;color:var(--muted);font-size:12px}
+.taskscroll .rowright>.meta:empty{display:none}
+.taskscroll .rowright .rd:not(.late){color:var(--muted)}
+.taskscroll .taskrow.picked{background:color-mix(in srgb,var(--accent) 9%,var(--bg))}
+.taskspace .addbar{position:relative;height:34px;background:transparent;margin:12px 0 0 -5px;box-shadow:none;padding:0}
+@media(min-width:761px){
+ .taskscroll>.gblock>.swipe{margin-inline:-8px}
+ .taskscroll>.gblock .taskrow{padding:11px 8px;gap:11px;border-radius:5px}
+ .taskscroll>.gblock .taskrow:after{left:37px;right:8px;background:color-mix(in srgb,var(--line) 72%,transparent)}
+ .taskscroll>.gblock .swipe:last-child .taskrow:after{display:none}
+}
+.inlineCreate{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);padding:7px 9px;border-radius:5px}
+.inlineCreate:hover{background:var(--hover)}
+.inlineCreate kbd{font:11px/16px inherit;text-align:center;width:18px;border:1px solid var(--line);border-radius:4px}
+.taskspace .addbar:not(:focus-within):not(.writing) input{opacity:0}
+.taskspace .addbar:not(:focus-within):not(.writing)>svg{display:none}
+.taskspace .addbar:is(.writing,:has(input:focus)) .inlineCreate{display:none}
+.taskspace .addbar:is(.writing,:focus-within){background:var(--soft)}
+.popbox:has(>.searchBox){width:min(520px,calc(100vw - 24px));padding:0;align-self:flex-start;margin-top:min(130px,12%);border-radius:12px}
+.searchBox{width:100%;padding:6px;max-height:70dvh}
+.searchBox header{top:-6px;padding:4px 8px 10px 12px;color:var(--muted);gap:5px;margin:3px 0}
+.searchBox header button{font-size:12px;padding:5px}
+.searchBox input{font-size:15px;padding:7px 8px;color:var(--fg)}
+.searchBox h3{font-size:12px;font-weight:500;color:var(--muted);margin:10px 14px 4px}
+.searchBox .choice{padding:9px 14px;gap:10px;font-size:13px;min-height:33px;scroll-margin-top:58px}
+.searchBox .choice svg{color:var(--muted)}
+.searchBox .chosen{background:var(--hover)}
+@media(max-width:760px){
+ .groupHeading .groupbar{flex-direction:row}
+ .groupHeading .groupbar>*{order:0}
+ .groupHeading .groupbar b{font-size:13px}
+ .groupHeading .groupbar i{order:0}
+}
+.tagEntry,.orgRow,.tagBrowser h2,.tagBrowser h3{display:flex;align-items:center;justify-content:space-between}
+.tagEntry{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
+.tagEntry>.ib{flex:none}
+#app .deskNav .tagEntry+.end{border-top:none;margin:0;padding:0}
+.tagBrowser{font-size:13px;width:min(415px,90vw);padding:18px 20px}
+.tagBrowser h2{font-size:16px;margin-bottom:12px}
+.tagBrowser h3{font-weight:600;color:var(--muted);padding-left:10px;font-size:12px}
+.tagBrowser hr{margin:8px 0;border:none;border-top:1px solid var(--line)}
+.tagBrowser .si{min-width:0;flex:1;height:33px;font-size:13px;gap:10px;padding:7px 9px}
+.tagBrowser .si .sicon{width:16px}
+.tagBrowser .si small{margin-left:auto}
+.tagBrowser .si:hover{background:var(--hover)}
+
+.sk-work{background:var(--bg);color:var(--fg)}
+.sk-work .wordmark{display:flex;align-items:center;gap:6px;font-weight:600}
+@keyframes pulse{0%,100%{opacity:.25;translate:0 1px}45%{opacity:1;translate:0 -2px}}
+@keyframes gleam{from{translate:-100% 0}to{translate:110% 0}}
+.sk-work{display:flex;width:100%;height:100%;overflow:hidden;--sk:color-mix(in srgb,var(--fg) 7%,var(--bg))}
+.sk-work aside{background:var(--side);width:var(--sidebar-size,220px);padding:12px 19px;border-right:1px solid var(--line);flex:none}
+.sk-work .wordmark{font-size:15px;line-height:34px;margin-bottom:18px}
+.sk-work .wordmark img{width:29px;height:29px}
+.sk-work .sk-main{flex:1;min-width:0}.sk-work header,.sk-line,.sk-nav,.sk-note,.pips,.sk-group{display:flex;align-items:center;gap:12px}
+.sk-work header{height:62px;padding:0 26px;gap:15px;font-size:19px}.sk-work header button{color:var(--muted);font-size:13px}
+.sk-body{margin:0 auto;padding:0 clamp(18px,3.8%,52px)}
+.sk-note{height:38px;border-bottom:1px solid var(--line);font-size:13px;color:var(--muted);gap:8px}.sk-note .sprout{height:24px;width:24px}
+.pips{gap:4px}.pips b{width:4px;height:4px;background:var(--green);border-radius:50%;animation:pulse 1.2s ease-in-out infinite}.pips b:nth-child(2){animation-delay:.13s}.pips b:nth-child(3){animation-delay:.26s}
+.sk-work i{background:var(--sk);border-radius:4px;display:block;overflow:hidden;position:relative}
+.sk-line{height:46px;border-bottom:1px solid var(--line)}.sk-line i:first-child{border-radius:50%}
+.sk-nav{height:34px}.sk-group{height:37px;margin-top:14px}.sk-work hr{margin:17px 0;border:0;border-top:1px solid var(--line)}
+.sk-body{position:relative;overflow:hidden}.sk-body:after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 30%,color-mix(in srgb,var(--bg) 54%,transparent) 50%,transparent 70%);animation:gleam 1.6s linear infinite}
+@media(max-width:880px){.sk-work aside{display:none}}
+@media(prefers-reduced-motion:reduce){.sk-body:after{display:none}}
+:root[data-reduced-motion=yes] .sk-body:after{display:none}

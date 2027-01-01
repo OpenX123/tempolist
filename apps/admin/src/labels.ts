@@ -18,13 +18,19 @@ export const ACTIONS: Record<string, string> = {
   'settings.update': '参数设置', 'credential.revoke': '吊销授权',
 }
 export const SETTINGS: Record<string, string> = {
-  site_name: '站点名称', registration: '注册方式', default_role: '新用户默认权限', mcp_enabled: '启用 MCP',
+  login_origin: '默认服务地址', site_name: '站点名称', registration: '注册方式', default_role: '新用户默认权限', mcp_enabled: '启用 MCP',
   access_token_ttl: '访问令牌有效期', rate_limit: '每分钟请求上限', allowed_tools: '允许调用的工具',
 }
 export const RESULTS = { ok: '成功', denied: '拒绝', error: '失败' }
 export const REASONS: Record<string, string> = {
   site: '站点策略限制', role: '账号角色限制', personal: '个人设置限制', credential: '不在授权范围', expired: '授权已过期', revoked: '授权已吊销',
   rate_limit: '超过请求上限', invalid: '参数无效', unknown_tool: '没有这个工具', conflict: '任务已被其他设备修改', internal: '服务器内部错误',
+}
+export const TOOL_NAMES: Record<string, string> = {
+  list_task_lists: '列出清单与标签', list_tasks: '查找任务', get_task: '读取任务详情', calendar_tasks: '按日期区间查询日程',
+  task_stats: '统计个人任务', create_task: '新建任务', update_task: '修改任务', batch_update: '批量更新',
+  complete_task: '完成任务', reopen_task: '重开任务', trash_task: '移入垃圾桶', restore_task: '从垃圾桶恢复',
+  save_list: '保存清单', save_tag: '保存标签',
 }
 export const TOOLS: Record<string, string> = {
   list_task_lists: '列出清单、标签和当前时间',
@@ -56,6 +62,7 @@ export function describe(value: unknown): string {
   if (value === null || value === undefined) return '—'
   if (typeof value !== 'object') return String(value)
   return Object.entries(value).map(([k, v]) => {
+    if (k === 'login_origin' && !v) return '跟随客户端配置'
     if (k === 'role' || k === 'default_role') return ROLES[v as Role] ?? String(v)
     if (k === 'registration') return REGISTRATION[v as keyof typeof REGISTRATION] ?? String(v)
     if (k === 'access_token_ttl') return TTL[v as keyof typeof TTL] ?? String(v)

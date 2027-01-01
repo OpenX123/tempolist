@@ -25,8 +25,20 @@ pub fn client() -> Result<Client, reqwest::Error> {
 }
 
 fn offline<E>(_: E) -> CallError { fail("network", "连不上服务器") }
+
+/// 包括保存在本机的旧工作区。只有本机回环地址能通过明文发送账号和同步数据。
+pub(crate) fn server_url(value: &str) -> Res<Url> {
+    let url = Url::parse(value).ok().filter(|u| u.has_host() && u.username().is_empty()
+        && u.password().is_none() && u.fragment().is_none())
+        .ok_or_else(|| fail("invalid", "无效的服务器地址"))?;
+    match (url.scheme(), url.host_str()) {
+        ("https", _) | ("http", Some("localhost" | "127.0.0.1" | "[::1]")) => Ok(url),
+        _ => Err(fail("insecure_server", "服务器必须使用 HTTPS，只有本机回环地址可以使用 HTTP")),
+    }
+}
+
 async fn send(http: &Client, method: &str, url: &str, token: Option<&str>, body: Option<&Value>) -> Res<Response> {
-    let url = Url::parse(url).ok().filter(|u| matches!(u.scheme(), "http" | "https")).ok_or_else(|| offline(()))?;
+    let url = server_url(url)?;
     let mut req = http.request(Method::from_bytes(method.as_bytes()).map_err(offline)?, url);
     if let Some(token) = token { req = req.bearer_auth(token) }
     if let Some(body) = body { req = req.header("content-type", "application/json").body(serde_json::to_vec(body)?) }
@@ -80,6 +92,16 @@ impl Events {
 mod tests {
     use super::*;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    #[test]
+    fn 仅允许安全站点或本机回环地址() {
+        for url in ["https://site.test/api/v2/changes?after=7", "http://localhost:8080", "http://127.0.0.1", "http://[::1]"] {
+            assert!(server_url(url).is_ok());
+        }
+        for url in ["http://localhost.test", "http://192.168.0.1", "http://127.0.0.1.test", "https://user@site.test", "file:///tmp"] {
+            assert!(server_url(url).is_err());
+        }
+    }
 
     #[tokio::test]
     async fn 请求六十秒没有结果按连不上处理() {

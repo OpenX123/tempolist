@@ -1,7 +1,8 @@
-import { RuleError, addDays, addMonths, checkSchedule, fromMinutes, toMinutes, weekday } from '@tempolist/domain'
+import { RuleError, addDays, addMonths, diffDays, checkSchedule, fromMinutes, toMinutes, weekday } from '@tempolist/domain'
 import type { Repeat, Schedule } from '@tempolist/domain'
 import { useRef, useState } from 'react'
 import type { IconName } from '../icons'
+import { NotificationAccess } from '../reminders/NotificationAccess'
 import { notify, openPanel, useApp } from '../store'
 import { Icon, IconButton, useMobile } from '../ui'
 import { REPEATS, fullDate, lunarDay, remindLabel } from './format'
@@ -28,6 +29,7 @@ function Picker({ value, onApply, close }: { value: Schedule; onApply: Apply; cl
   const mobile = useMobile()
   const [day, setDay] = useState(value.due_date ?? today)
   const [month, setMonth] = useState(day.slice(0, 7) + '-01')
+  const [until, setUntil] = useState(value.end_date ?? '')
   const [range, setRange] = useState(!!value.end_time)
   const [start, setStart] = useState(value.start_time ?? '')
   const [end, setEnd] = useState(value.end_time ?? '')
@@ -36,7 +38,9 @@ function Picker({ value, onApply, close }: { value: Schedule; onApply: Apply; cl
   const [repeat, setRepeat] = useState(value.repeat)
   const busy = useRef(false)
 
-  const pick = (d: string) => { setDay(d); setMonth(d.slice(0, 7) + '-01') }
+  const pick = (d: string) => {
+    if (until) setUntil(addDays(d, diffDays(until, day)))
+    setDay(d); setMonth(d.slice(0, 7) + '-01') }
   const changeStart = (v: string) => {
     if (v && !start && ahead === null) setAhead(0)
     if (!v) setAhead(null)
@@ -62,7 +66,7 @@ function Picker({ value, onApply, close }: { value: Schedule; onApply: Apply; cl
       if (!start && remindAt === '') throw new RuleError('remind', '请选择提醒时刻')
       const same = (start || null) === value.start_time && remindAt === value.remind_time // 没改时刻就保持原时区
       const next = checkSchedule({
-        due_date: day, start_time: start || null, end_time: range ? end : null, timezone: same ? value.timezone : timezone, remind_before: ahead, remind_time: remindAt, repeat,
+        due_date: day, end_date: until && until !== day ? until : null, start_time: start || null, end_time: range ? end : null, timezone: same ? value.timezone : timezone, remind_before: ahead, remind_time: remindAt, repeat,
         repeat_anchor: day === value.due_date && repeat === value.repeat ? value.repeat_anchor : null,
       })
       void apply(next)
@@ -107,6 +111,9 @@ function Picker({ value, onApply, close }: { value: Schedule; onApply: Apply; cl
           )
         })}
       </div>
+      <label><Icon name="calendardays" size={17}/>结束日期
+        <input type="date" aria-label="结束日期" min={day} value={until || day} onChange={e => setUntil(e.target.value)} />
+      </label>
       <label><Icon name="clock" size={17} /> 时间
         <TimeInput label="开始时间" value={start} onChange={changeStart} />
         {range && <>至 <TimeInput label="结束时间" value={end} onChange={setEnd} /></>}
@@ -125,6 +132,7 @@ function Picker({ value, onApply, close }: { value: Schedule; onApply: Apply; cl
           {remindAt !== null && <TimeInput label="提醒时刻" unset="选择" value={remindAt} onChange={setRemindAt} />}
         </>}
       </label>
+      {(start ? ahead !== null : remindAt !== null) && <NotificationAccess compact />}
       <label><Icon name="repeat" size={17} /> 重复
         <select aria-label="重复" value={repeat ?? ''} onChange={(e) => setRepeat((e.target.value || null) as Repeat | null)}>
           <option value="">无</option>
@@ -132,7 +140,7 @@ function Picker({ value, onApply, close }: { value: Schedule; onApply: Apply; cl
         </select>
       </label>
       <div className="actions">
-        <button type="button" onClick={() => void apply(checkSchedule({ ...value, due_date: null, start_time: null, end_time: null }))}>清除</button>
+        <button type="button" onClick={() => void apply(checkSchedule({ ...value, due_date: null, end_date: null, start_time: null, end_time: null }))}>清除</button>
         {!mobile && <button type="button" className="primary" onClick={confirm}>确定</button>}
       </div>
     </div>

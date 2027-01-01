@@ -7,7 +7,8 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import select, update
 
-from ..core.security import Identity, current, fail
+from ..auth.notifications import Alerts
+from ..core.security import Identity, current, fail, lock_identity
 from ..core.site import get_site
 from ..core.util import digest, new_secret, now_iso
 from ..models import Credential, McpCallLog, PairingCode, User
@@ -39,7 +40,7 @@ class Mode(BaseModel):
 @router.put("/ai/settings")
 async def save_settings(body: Mode, request: Request, me: Identity = Depends(current)):
     async with request.app.state.db.write() as s:
-        user = await s.get(User, me.user.id)
+        user = await lock_identity(s, me)
         if RANK.index(body.mcp_mode) > RANK.index(CEILING[user.role]):
             fail(403, "role_limit", "超出当前账号角色允许的 AI 权限")
         user.mcp_mode = body.mcp_mode
@@ -59,11 +60,13 @@ def _personal_token(user_id: str, name: str, tools: list[str], days: int | None)
 
 
 @router.post("/ai/tokens", status_code=201)
-async def new_token(body: Grant, request: Request, me: Identity = Depends(current)):
+async def new_token(body: Grant, request: Request, notices: Alerts, me: Identity = Depends(current)):
     """明文仅在此返回一次，库里只存摘要。"""
     async with request.app.state.db.write() as s:
-        token, row = _personal_token(me.user.id, body.name, choose(await get_site(s), me.user, body.tools), body.days)
+        user = await lock_identity(s, me)
+        token, row = _personal_token(user.id, body.name, choose(await get_site(s), user, body.tools), body.days)
         s.add(row)
+        notices.add(s, user, "ai_granted", "已创建 AI 个人令牌。请核对授权列表，如非本人操作，请立即撤销。")
     return {"id": row.id, "token": token, "name": row.name, "tools": row.tools, "expires_at": row.expires_at}
 
 
@@ -71,8 +74,9 @@ async def new_token(body: Grant, request: Request, me: Identity = Depends(curren
 async def new_pairing(body: Grant, request: Request, me: Identity = Depends(current)):
     code = "-".join("".join(secrets.choice(ALPHABET) for _ in range(4)) for _ in range(3))
     async with request.app.state.db.write() as s:
-        row = PairingCode(id=str(uuid4()), user_id=me.user.id, code_hash=digest(code), name=body.name, days=body.days,
-                          tools=choose(await get_site(s), me.user, body.tools), created_at=now_iso(), expires_at=now_iso(minutes=PAIR_MINUTES))
+        user = await lock_identity(s, me)
+        row = PairingCode(id=str(uuid4()), user_id=user.id, code_hash=digest(code), name=body.name, days=body.days,
+                          tools=choose(await get_site(s), user, body.tools), created_at=now_iso(), expires_at=now_iso(minutes=PAIR_MINUTES))
         s.add(row)
     return {"id": row.id, "code": code, "expires_at": row.expires_at}
 
@@ -82,10 +86,13 @@ class Pair(BaseModel):
 
 
 @router.post("/pair")
-async def pair(body: Pair, request: Request):
+async def pair(body: Pair, request: Request, notices: Alerts):
     """免登录。核销与签发在同一事务，并发兑换只有一次成功。失败原因不区分，避免试探。"""
     mark = digest(body.code.strip().upper())
     async with request.app.state.db.write() as s:
+        # 与整户撤销保持相同的加锁顺序。
+        await s.execute(select(User.id).join(PairingCode, PairingCode.user_id == User.id)
+                        .where(PairingCode.code_hash == mark).with_for_update(of=User))
         spent = await s.execute(update(PairingCode).where(
             PairingCode.code_hash == mark, PairingCode.used_at.is_(None), PairingCode.revoked_at.is_(None),
             PairingCode.expires_at > now_iso()).values(used_at=now_iso()))
@@ -95,6 +102,7 @@ async def pair(body: Pair, request: Request):
             fail(400, "pairing_invalid", "配对码无效、已使用或已过期，请重新生成")
         token, credential = _personal_token(row[1].id, row[0].name, row[0].tools, row[0].days)
         s.add(credential)
+        notices.add(s, row[1], "ai_granted", "AI 客户端已通过配对码取得授权。如非本人操作，请立即撤销。")
     return {"token": token, "name": credential.name, "tools": credential.tools, "expires_at": credential.expires_at,
             "url": resource_url(request.app.state.settings)}
 

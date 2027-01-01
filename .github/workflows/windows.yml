@@ -3,7 +3,10 @@ on: workflow_dispatch
 permissions:
   contents: read
 jobs:
+  dependencies:
+    uses: ./.github/workflows/dependencies.yml
   package:
+    needs: dependencies
     runs-on: windows-latest
     timeout-minutes: 45
     steps:

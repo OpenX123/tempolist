@@ -9,6 +9,12 @@ services:
 
   postgres:
     image: postgres:17-alpine
+    cpus: ${POSTGRES_CPUS:-2}
+    mem_limit: ${POSTGRES_MEMORY:-1g}
+    pids_limit: 256
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "5"}
     restart: unless-stopped
     environment:
       POSTGRES_USER: tempolist

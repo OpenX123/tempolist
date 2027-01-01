@@ -217,3 +217,33 @@ async def test_tags_merge_as_set(make_user):
     await send(a, patch("task", row, tag_ids=[t1["id"]]))
     r = await send(a, patch("task", row, tag_ids=[t2["id"]]))
     assert r["changes"][0]["data"]["tag_ids"] == sorted([t1["id"], t2["id"]])
+
+
+async def test_cross_day_schedule(make_user):
+    a = await make_user()
+    start, finish = "2026-12-31", "2027-01-01"
+    for bad in ({"due_date": None}, {"end_date": start}, {"end_date": "2026-12-30"}, {"end_date": "2027-02-29"},
+                {"start_time": "22:00"}, {"end_time": "02:00"}):
+        invalid = {"due_date": start, "end_date": finish} | bad
+        assert (await send(a, create("task", title="无效", **invalid)))["status"] == "rejected"
+    day = await send(a, create("task", title="跨年", due_date=start, end_date=finish))
+    assert day["status"] == "applied" and day["changes"][0]["data"]["end_date"] == finish
+    timed = dict(due_date=start, end_date=finish, start_time="22:00", end_time="02:00")
+    row = (await send(a, create("task", title="夜班", **timed)))["changes"][0]["data"]
+    # 旧端改标题不能丢失跨日。移动开始日期保留跨度，取消日期则清除结束日期。
+    saved = (await send(a, patch("task", row, title="值夜")))["changes"][0]["data"]
+    assert saved["end_date"] == finish
+    moved = (await send(a, patch("task", saved, due_date=finish)))["changes"][0]["data"]
+    assert moved["end_date"] == "2027-01-02"
+    released = await send(a, patch("task", moved, due_date=None, start_time=None, end_time=None))
+    assert released["changes"][0]["data"]["end_date"] is None
+
+
+async def test_cross_day_conflict(make_user):
+    a = await make_user()
+    slot = dict(due_date="2027-01-01", end_date=None, start_time="09:00", end_time="10:00")
+    row = (await send(a, create("task", title="评审", **slot)))["changes"][0]["data"]
+    await send(a, patch("task", row, end_date="2027-01-02"))
+    result = await send(a, patch("task", row, **(slot | {"start_time": "08:00"})))
+    assert result["status"] == "conflict" and set(result["conflicts"][0]["fields"]) == set(slot)
+    assert (await send(a, patch("task", row, start_time="08:00")))["status"] == "conflict"

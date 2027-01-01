@@ -74,6 +74,10 @@ async def _staged(s, job_id: str) -> tuple[dict[Key, dict], dict[Key, str]]:
             digests.pop(key, None)
             if i["data"] is not None:
                 items[key], digests[key] = i["data"], i["digest"]
+                if key[0] == "task":
+                    # 升级前已暂存的分块，空图片和同日排期按旧摘要兼容处理。
+                    items[key].setdefault("images", [])
+                    items[key].setdefault("end_date", None)
     # 按实体类型排好，增量批次里清单、标签先于引用它们的任务。
     order = list(ENTITIES)
     return dict(sorted(items.items(), key=lambda kv: order.index(kv[0][0]))), digests

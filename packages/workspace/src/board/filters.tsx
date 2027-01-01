@@ -2,12 +2,13 @@ import { create, remove, update } from '@tempolist/domain'
 import type { Criteria, Priority } from '@tempolist/domain'
 import { useRef, useState } from 'react'
 import { closePanel, navigate, openPanel, run, useApp } from '../store'
+import { IconButton } from '../ui'
 import { PRIORITIES } from '../tasks/actions'
 import { ordered } from '../tasks/menus'
 
 function Pick({ label, value, options, onChange }: { label: string; value: string | null; options: [string, string][]; onChange: (v: string | null) => void }) {
   return (
-    <label>{label}
+    <label><span>{label}</span>
       <select value={value ?? ''} onChange={(e) => onChange(e.target.value || null)}>
         <option value="">全部</option>
         {options.map(([v, text]) => <option key={v} value={v}>{text}</option>)}
@@ -39,9 +40,9 @@ function FilterForm({ id }: { id?: string }) {
     if (await run((s) => (s.filter[id!] ? [remove('filter', s.filter[id!])] : []), '已删除过滤器')) closePanel()
   }
   return (
-    <form className="plainForm" onSubmit={(e) => { e.preventDefault(); void submit() }}>
-      <h2>{row ? '编辑过滤器' : '新建过滤器'}</h2>
-      <input autoFocus autoComplete="off" maxLength={100} placeholder="过滤器名称" aria-label="名称" value={name} onChange={(e) => setName(e.target.value)} />
+    <form className="plainForm filterFields" onSubmit={(e) => { e.preventDefault(); void submit() }}>
+      <h2>{row ? '编辑过滤器' : '新建过滤器'}<IconButton icon="x" label="关闭" onClick={() => closePanel()} /></h2>
+      <label><span>名称</span><input autoFocus autoComplete="off" maxLength={100} placeholder="过滤器名称" aria-label="名称" value={name} onChange={(e) => setName(e.target.value)} /></label>
       <Pick label="清单" value={c.list_id} onChange={(list_id) => setC({ ...c, list_id })} options={[['inbox', '收集箱'], ...ordered(state.list).map((l): [string, string] => [l.id, l.name])]} />
       <Pick label="优先级" value={c.priority === null ? null : String(c.priority)} onChange={(p) => setC({ ...c, priority: p === null ? null : Number(p) as Priority })}
         options={([3, 2, 1, 0] as const).map((p) => [String(p), PRIORITIES[p]])} />

@@ -51,7 +51,10 @@ export function plan(target: Items, seen: Record<string, string>, incoming: Item
     if (!current) out.actions[key] = 'create'
     else {
       const quiet = named(entity) && seen[key] === itemDigest(data) ? [...QUIET, 'name'] : QUIET
-      const differs = Object.keys(data).filter((k) => !quiet.includes(k) && !same(data[k], current[k])).sort()
+      const fields: Data = entity === 'task' ? {
+        ...(current.images ? { images: [] } : {}), ...(current.end_date ? { end_date: null } : {}), ...data,
+      } : data
+      const differs = Object.keys(fields).filter((k) => !quiet.includes(k) && !same(fields[k], current[k])).sort()
       if (!differs.length) out.actions[key] = 'same'
       else if (!choices[key]) {
         out.actions[key] = 'conflict'

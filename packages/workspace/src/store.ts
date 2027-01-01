@@ -7,6 +7,7 @@ import { localStatus } from '@tempolist/sync'
 import type { SyncStatus } from '@tempolist/sync'
 import type { ReactNode } from 'react'
 import { create } from 'zustand'
+import { playDone } from './settings/sound'
 
 export type ModuleName = 'tasks' | 'calendar' | 'quadrants'
 export type ViewMode = 'list' | 'board' | 'timeline'
@@ -15,10 +16,20 @@ export type ViewMode = 'list' | 'board' | 'timeline'
 export interface Prefs {
   theme: 'light' | 'dark' | 'system'
   accent: string
+  look?: string
+  accents?: Record<string, string>
+  density?: '紧凑' | '标准' | '宽松'
+  reducedMotion?: boolean
+  linkChecklist?: boolean
+  checklistOverrides?: Record<string, boolean>
+  sound?: boolean
+  soundKind?: number
+  volume?: number
   showCounts: boolean
   showCompleted: boolean
   showDescription: boolean
   fabLeft: boolean
+  floatingAdd?: boolean
   groupBy: GroupBy
   sortBy: SortBy
   views: Partial<Record<Scope, ViewMode>>
@@ -28,8 +39,8 @@ export interface Prefs {
   notifyInactiveContent: boolean // 非活跃账号的提醒是否显示任务内容，默认隐藏
 }
 export const defaultPrefs: Prefs = {
-  theme: 'light', accent: '#4c73f9', showCounts: true, showCompleted: true, showDescription: false, fabLeft: false,
-  groupBy: 'list', sortBy: 'default', views: {}, collapsed: {}, calendar: {}, timezone: null, notifyInactiveContent: false,
+  theme: 'system', accent: '', showCounts: true, showCompleted: true, showDescription: false, fabLeft: false,
+  groupBy: 'list', sortBy: 'date', views: {}, collapsed: {}, calendar: {}, timezone: null, notifyInactiveContent: false,
 }
 
 export type Anchor = DOMRect | null
@@ -118,7 +129,10 @@ export async function run(command: Mutation[] | ((s: State) => Mutation[]), undo
     if (!mutations.length) return true
     const changes = await repo.commit(mutations)
     if (get().repo !== repo) return true
-    set({ state: mergeChanges(get().state, changes) })
+    const state = mergeChanges(get().state, changes)
+    set({ state })
+    const prefs=get().prefs
+    if (prefs.sound !== false && changes.some(c=>c.entity==='task' && before.task[c.id]?.status==='todo' && state.task[c.id]?.status==='done')) playDone(prefs.volume ?? 30, prefs.soundKind)
   } catch (e) {
     notify(e instanceof RuleError ? e.message : '保存失败，内容仍保留在这里。请检查可用空间后重试')
     if (!(e instanceof RuleError)) console.error(e)

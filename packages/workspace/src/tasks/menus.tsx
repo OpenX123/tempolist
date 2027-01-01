@@ -2,7 +2,7 @@ import { addDays, create, duplicateTask, purgeTask, remove, restoreTask, update 
 import type { List, Priority, Tag } from '@tempolist/domain'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import { closeAllPanels, closePanel, navigate, notify, openPanel, run, useApp } from '../store'
+import { closeAllPanels, closePanel, navigate, notify, openPanel, run, setPrefs, useApp } from '../store'
 import { Choice, Icon, IconButton } from '../ui'
 import { PRIORITIES, addSubtask, editDate, patchTask, toggleAbandon, togglePin, trash } from './actions'
 
@@ -25,7 +25,7 @@ function openConfirm(title: string, text: string, action: string, confirm: () =>
     </div>, { kind: 'dialog' })
 }
 /** submit 返回 false 时面板保持打开，输入仍在。 */
-function Form({ title, submit, extra, children }: { title: string; submit: () => Promise<boolean>; extra?: ReactNode; children: ReactNode }) {
+function Form({ title, submit, extra, children, action = '确定' }: { title: string; action?: string; submit: () => Promise<boolean>; extra?: ReactNode; children: ReactNode }) {
   const busy = useRef(false)
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault()
@@ -36,12 +36,12 @@ function Form({ title, submit, extra, children }: { title: string; submit: () =>
   }
   return (
     <form className="plainForm" onSubmit={onSubmit}>
-      <h2>{title}</h2>
+      <h2>{title}<IconButton icon="x" label="关闭" onClick={() => closePanel()} /></h2>
       {children}
       <div className="actions">
         {extra}
         <button type="button" onClick={() => closePanel()}>取消</button>
-        <button className="primary">确定</button>
+        <button className="primary">{action}</button>
       </div>
     </form>
   )
@@ -56,6 +56,20 @@ function TextForm({ title, placeholder, submit }: { title: string; placeholder: 
 }
 export const openTextForm = (title: string, placeholder: string, submit: (text: string) => Promise<boolean>) =>
   openPanel(<TextForm title={title} placeholder={placeholder} submit={submit} />)
+
+function ChecklistMenu({ id }: { id: string }) {
+  const prefs = useApp(s => s.prefs)
+  const options = [[undefined, '跟随工作区（' + (prefs.linkChecklist === false ? '关闭' : '开启') + '）'], [true, '开启检查项联动'], [false, '独立完成任务']] as const
+  return <Menu>{options.map(([value, label]) =>
+    <Choice key={label} on={prefs.checklistOverrides?.[id] === value} onClick={() => {
+      const next = { ...prefs.checklistOverrides }
+      if (value === undefined) delete next[id]
+      else next[id] = value
+      setPrefs({ checklistOverrides: next })
+      closePanel()
+    }}>{label}</Choice>
+  )}</Menu>
+}
 
 function TaskMenu({ id, anchor }: { id: string; anchor: Element | DOMRect }) {
   const task = useApp((s) => s.state.task[id])
@@ -97,6 +111,7 @@ function TaskMenu({ id, anchor }: { id: string; anchor: Element | DOMRect }) {
       <Choice icon={<Icon name="tag" size={18} />} onClick={act(() =>
         openTagChooser(task.tag_ids, (tag_ids) => void patchTask(id, { tag_ids }), anchor))}>标签</Choice>
       <Choice icon={<Icon name="listtree" size={18} />} onClick={act(() => addSubtask(task))}>添加子任务</Choice>
+      <Choice icon={<Icon name="listchecks" size={18} />} onClick={act(() => openMenu(<ChecklistMenu id={id} />, anchor))}>检查项联动</Choice>
       <Choice icon={<Icon name="copy" size={18} />} onClick={act(() => run((s) => duplicateTask(s, id), '已创建副本'))}>创建副本</Choice>
       <Choice icon={<Icon name="squarex" size={18} />} onClick={act(() => toggleAbandon(task))}>{task.status === 'abandoned' ? '重新开始' : '放弃'}</Choice>
       <Choice icon={<Icon name="trash2" size={18} />} className="red" onClick={act(() => trash(id))}>删除</Choice>
@@ -197,14 +212,20 @@ function EntityForm({ kind, id, done }: { kind: 'list' | 'tag'; id?: string; don
     })
   }
   return (
-    <Form title={(row ? '编辑' : '添加') + label} submit={submit} extra={row && <button type="button" className="red" onClick={drop}>删除{label}</button>}>
-      <input autoFocus autoComplete="off" maxLength={180} placeholder={`${label}名称`} aria-label={`${label}名称`} value={name} onChange={(e) => setName(e.target.value)} />
-      {kind === 'list' && (
-        <label>图标
-          <select value={icon} onChange={(e) => setIcon(e.target.value)}>{[...new Set([icon, ...ICONS])].sort((a, b) => ICONS.indexOf(a) - ICONS.indexOf(b)).map((x) => <option key={x}>{x}</option>)}</select>
+    <Form title={(row ? '编辑' : '新建') + label} action={row ? '保存' : '创建' + label} submit={submit} extra={row && <button type="button" className="red" onClick={drop}>删除{label}</button>}>
+      <div className={kind === 'tag' ? 'entityFields tagFields' : 'entityFields'}>
+        <label>{kind === 'tag' && <span>名称</span>}
+          <input autoFocus autoComplete="off" maxLength={180} placeholder={kind === 'tag' ? '例如：灵感' : '清单名称'} aria-label={`${label}名称`} value={name} onChange={(e) => setName(e.target.value)} />
         </label>
-      )}
-      <label>颜色<input type="color" value={color} onChange={(e) => setColor(e.target.value)} /></label>
+        <div className="entityAppearance">
+          {kind === 'list' && (
+            <label>图标
+              <select value={icon} onChange={(e) => setIcon(e.target.value)}>{[...new Set([icon, ...ICONS])].sort((a, b) => ICONS.indexOf(a) - ICONS.indexOf(b)).map((x) => <option key={x}>{x}</option>)}</select>
+            </label>
+          )}
+          <label>颜色<input type="color" value={color} onChange={(e) => setColor(e.target.value)} /></label>
+        </div>
+      </div>
     </Form>
   )
 }

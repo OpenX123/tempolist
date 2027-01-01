@@ -1,0 +1,5 @@
+.notifyWarning{padding:8px 12px;border-radius:8px;background:color-mix(in srgb,#e99e24 13%,var(--surface));font-size:13px;color:var(--fg);line-height:1.55}
+.notifyWarning p{margin:0}
+.notifyWarning button{display:block;color:var(--accent);padding:6px 0;font-size:inherit;font-weight:600}
+.notifyWarning button:hover{text-decoration:underline}
+@media(max-width:760px){.notifyWarning button{min-height:40px}}

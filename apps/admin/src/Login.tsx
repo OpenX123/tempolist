@@ -1,15 +1,24 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { request, setSession, signOutNotice } from './api'
+import { changeSession, request, SESSION, signOutNotice } from './api'
 import type { Session } from './api'
-import { Icon } from './ui'
+import { AuthFrame, AuthField } from '../../../packages/workspace/src/account/AuthFrame'
 
-// crypto.randomUUID 只在安全上下文可用，局域网 http 自部署时没有。
-const deviceId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('')
-  .replace(/(.{8})(.{4})(.{4})(.{4})(.{12})/, '$1-$2-$3-$4-$5')
+// 仅供新设备提醒去重，不参与身份验证。浏览器禁用存储时仍允许登录。
+function deviceId() {
+  const key = 'tempolist.admin.device'
+  const fresh = crypto.randomUUID()
+  try {
+    const saved = localStorage.getItem(key)
+    if (saved && /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/.test(saved)) return saved
+    localStorage.setItem(key, fresh)
+  } catch { /* 本次登录使用临时编号 */ }
+  return fresh
+}
 
-export function Login() {
+export function Login({ dark, toggle }: { dark: boolean; toggle: () => void }) {
   const [email, setEmail] = useState('')
+  const [otp, setOtp] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState(signOutNotice)
   const [busy, setBusy] = useState(false)
@@ -19,27 +28,27 @@ export function Login() {
     setBusy(true)
     setError('')
     try {
-      const r = await request('/auth/login', { method: 'POST', body: { email, password, device_id: deviceId(), device_name: '管理后台' } })
-      const { token, user, site_name } = (await r.json()) as Session
-      if (user.role === 'admin') return setSession({ token, user, site_name })
-      setError(`${user.email} 没有管理后台权限，请使用管理员账号登录`)
-      await request('/auth/logout', { method: 'POST', token }).catch(() => {}) // 不留下用不到的会话
+      const r = await request(SESSION, { method: 'POST', body: { email, password, otp, device_id: deviceId(), device_name: '管理后台' } })
+      changeSession(await r.json() as Session)
     } catch (x) {
+      setOtp('')
       setError((x as Error).message)
     } finally {
       setBusy(false)
     }
   }
   return (
-    <main className="login">
+    <AuthFrame dark={dark} toggle={toggle} back={<a href="/">返回清单</a>}>
       <form onSubmit={submit}>
-        <h1><Icon name="check" size={27} />时序清单管理后台</h1>
-        <label>邮箱<input type="email" autoComplete="username" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-        <label>密码<input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></label>
-        {error && <p role="alert" className="error">{error}</p>}
-        <button className="btn blue" disabled={busy}>{busy ? '正在登录…' : '登录'}</button>
-        <a href="/"><Icon name="arrowleft" />返回清单</a>
+        <div className="e-intro"><h1>登录管理后台</h1><p>管理会话有效期为 8 小时。首次登录请联系部署者绑定验证器。</p></div>
+        <AuthField label="邮箱" type="email" autoComplete="username" autoFocus value={email} placeholder="name@example.com" onChange={e => setEmail(e.target.value)} />
+        <AuthField label="密码" link={<a className="e-link" href="/#/reset">忘记密码？</a>} type="password" autoComplete="current-password" value={password} placeholder="输入密码" onChange={e => setPassword(e.target.value)} />
+        <AuthField label="验证器动态码" type="text" inputMode="numeric" pattern="[0-9]{6}" maxLength={6}
+          autoComplete="one-time-code" value={otp} placeholder="输入 6 位动态码" onChange={e => setOtp(e.target.value)} />
+        {error && <p role="alert" className="e-error">{error}</p>}
+        <button className="e-primary" disabled={busy}>{busy ? '正在登录…' : '登录'}</button>
+        <div className="e-join"><a className="e-link" href="/#/login">回到个人登录</a></div>
       </form>
-    </main>
+    </AuthFrame>
   )
 }

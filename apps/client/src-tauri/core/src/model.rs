@@ -233,6 +233,15 @@ pub fn complete(s: &State, id: &str, at: &str) -> Vec<Mutation> {
     let due = t["due_date"].as_str().zip(t["repeat"].as_str()).and_then(|(due, repeat)| next_due(due, repeat, t["repeat_anchor"].as_str()));
     let (Some(due), Some(next)) = (due, successor(id).filter(|n| s.get(Task, n).is_none())) else { return out };
     let mut data = Value::clone(t);
+    if let Some(end) = t["end_date"].as_str() {
+        let shifted = || -> Option<Date> {
+            let start = t["due_date"].as_str()?.parse::<Date>().ok()?;
+            let span = start.until(end.parse::<Date>().ok()?).ok()?;
+            due.parse::<Date>().ok()?.checked_add(span).ok()
+        };
+        let Some(next_end) = shifted() else { return out };
+        data["end_date"] = next_end.to_string().into();
+    }
     if let Some(row) = data.as_object_mut() {
         for key in ["id", "version"] { row.remove(key); }
         row.extend(fields(json!({

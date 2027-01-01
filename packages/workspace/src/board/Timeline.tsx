@@ -9,7 +9,6 @@ import { IconButton } from '../ui'
 import { dropZone } from './columns'
 import './board.css'
 
-const COLORS = ['', '#4d79fc', '#f5a13b', '#fb5f65']
 
 function Week() {
   const { state, scope, today, prefs } = useApp()
@@ -31,7 +30,7 @@ function Week() {
         <IconButton icon="plus" label="添加任务" onClick={() => openQuickAdd()} />
       </div>
       <div className="tlGrid">
-        <div className="tlLabel">{tasks.length} 个任务</div>
+        <div className="tlLabel">{tasks.length} 项任务</div>
         {days.map((d) => (
           <div key={d} role="columnheader" className={`tlHead ${shade(d)}`}>
             <button aria-label={`在 ${fullDate(d, today)}添加任务`} onClick={() => openQuickAdd({ due_date: d })}>周{'日一二三四五六'[weekday(d)]}　{Number(d.slice(8))}</button>
@@ -40,9 +39,9 @@ function Week() {
         {tasks.map((t) => (
           <Fragment key={t.id}>
             <div className="tlLabel thin" {...drag(t.id)}>{t.title}</div>
-            {days.map((d) => d === t.due_date ? (
+            {days.map((d) => t.due_date && d >= t.due_date && d <= (t.end_date ?? t.due_date) ? (
               <div key={d} className={shade(d)}>
-                <b className="thin" title={t.title} style={{ '--bar': COLORS[t.priority] || state.list[scopeId(scope)]?.color } as object} {...drag(t.id)}>{t.title}{t.start_time && ` · ${t.start_time}`}</b>
+                <b className="thin" title={t.title} style={{ '--bar': state.list[scopeId(scope)]?.color } as object} {...drag(t.id)}>{d === t.due_date ? t.start_time || '全天' : d === t.end_date && t.end_time ? '至 ' + t.end_time : '全天'}</b>
               </div>
             ) : (
               <div key={d} role="button" aria-label={`把「${t.title}」改到 ${fullDate(d, today)}`} className={shade(d)} onClick={() => move(t.id, d)} {...dropZone((x) => move(x.id, d))} />

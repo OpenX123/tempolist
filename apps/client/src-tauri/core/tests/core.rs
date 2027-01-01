@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use tempolist_core::{complete_alone, CallError, Core, Host, Reminder};
 
 #[derive(Default)]
-struct Device { secrets: Mutex<HashMap<String, String>>, locked: AtomicBool, plans: Mutex<Vec<Vec<Reminder>>>, widget: Mutex<Value>, events: Mutex<Vec<Value>> }
+struct Device { secrets: Mutex<HashMap<String, String>>, locked: AtomicBool, pending: AtomicBool, plans: Mutex<Vec<Vec<Reminder>>>, widget: Mutex<Value>, events: Mutex<Vec<Value>> }
 struct Shared(Arc<Device>);
 impl Host for Shared {
     fn secret(&self, key: &str) -> Result<Option<String>, String> {
@@ -21,6 +21,7 @@ impl Host for Shared {
         match value { Some(v) => { all.insert(key.into(), v.into()); } None => { all.remove(key); } }
         Ok(())
     }
+    fn begin_logout(&self) -> Result<bool, String> { Ok(!self.0.pending.load(SeqCst)) }
     fn schedule(&self, plan: &[Reminder]) { self.0.plans.lock().unwrap().push(plan.to_vec()) }
     fn widget(&self, content: &dyn Fn() -> Option<Value>) { if let Some(v) = content() { *self.0.widget.lock().unwrap() = v } }
 }
@@ -71,6 +72,24 @@ fn task(patch: Value) -> Value {
 fn names(list: &[(&str, &str)]) -> Vec<(String, String)> { list.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect() }
 fn bytes(dir: &Dir) -> Vec<u8> {
     std::fs::read_dir(&dir.0).unwrap().flat_map(|f| std::fs::read(f.unwrap().path()).unwrap()).collect()
+}
+
+#[test]
+fn 小组件待落盘时不允许退出或清除() {
+    let app = App::new();
+    app.login("a");
+    app.activate("a");
+    app.device.pending.store(true, SeqCst);
+    let args = |clear| json!({ "ws": "a", "token": info("a", "account")["token"], "clear": clear });
+    for clear in [true, false] {
+        let e = app.try_call("logout_workspace", args(clear)).unwrap_err();
+        assert_eq!(e.code, "unsynced");
+        assert_eq!(app.call("workspaces", json!({}))[0]["auth"], "ok");
+        assert_eq!(app.call("active", json!({})), "a");
+    }
+    app.device.pending.store(false, SeqCst);
+    app.call("logout_workspace", args(true));
+    assert_eq!(app.call("workspaces", json!({})), json!([]));
 }
 
 #[test]
@@ -134,11 +153,14 @@ fn 非活跃账号保留计划并隐去内容() {
     assert_eq!(app.plan(), names(&[("公事", "周会"), ("私事", "体检")]));
     app.call("set_meta", json!({ "ws": "a", "key": "prefs", "value": { "notifyInactiveContent": false } }));
     assert_eq!(app.plan(), names(&[("公事", "周会"), ("私事", "你有一条提醒")]));
-    // 退出登录不清除（O-03 未定），已迁走的工作区不再提醒
+    // 旧版已退出的工作区不再提醒，重新登录后正常恢复。
     let mut out = info("a", "account");
     (out["token"], out["auth"]) = (Value::Null, json!("expired"));
     app.call("save_workspace", json!({ "info": out.clone() }));
+    assert_eq!(app.plan(), names(&[("公事", "周会")]));
+    app.login("a");
     assert_eq!(app.plan().len(), 2);
+    let mut out = info("a", "account");
     out["migrated_to"] = json!("b");
     app.call("save_workspace", json!({ "info": out }));
     assert_eq!(app.plan(), names(&[("公事", "周会")]));

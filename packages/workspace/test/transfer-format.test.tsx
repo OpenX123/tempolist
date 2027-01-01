@@ -9,7 +9,7 @@ import { seed } from '../src/dev'
 import { sha256 } from '../src/transfer/hash'
 import { check, itemDigest, plan, total } from '../src/transfer/merge'
 import type { Item, Items } from '../src/transfer/merge'
-import { FIELDS, collect, pack, unpack } from '../src/transfer/package'
+import { FIELDS, collect, pack, unpack, validate } from '../src/transfer/package'
 import { crc32, readZip, writeZip } from '../src/transfer/zip'
 
 const full = (n: string | number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
@@ -73,7 +73,13 @@ describe('数据包', () => {
     const files = await readZip(bytes)
     expect([...files.keys()].sort()).toEqual(['checklist.json', 'comments.json', 'filters.json', 'history.json', 'lists.json', 'manifest.json', 'tags.json', 'tasks.json'])
     const rows = JSON.parse(new TextDecoder().decode(files.get('tasks.json'))) as object[]
-    expect(Object.keys(rows[0]).sort()).toEqual(['id', ...Object.keys(FIELDS.task)].sort())
+    expect(Object.keys(rows[0]).sort()).toEqual(['id', ...Object.keys(FIELDS.task).filter(k => k !== 'images' && k !== 'end_date')].sort())
+    task.images = [{ id: 'a'.repeat(64), type: 'image/png', size: 100 }]
+    const images = collect(state)
+    expect(check(images)).toBeNull()
+    expect(images.get(`task:${task.id}`)?.data.images).toEqual(task.images)
+    task.images[0].size = 20_000_001
+    expect(() => validate(collect(state))).toThrow('images')
   })
   it('导出时去掉指向已删除内容的引用，备份自身始终完整', () => {
     let s = emptyState()

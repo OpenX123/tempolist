@@ -1,34 +1,39 @@
 import asyncio
 import logging
-import time
 from contextlib import asynccontextmanager
 from typing import Annotated, Literal
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
 from pydantic import AfterValidator, BaseModel, Field, StringConstraints
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 
-from ..core.security import Identity, bearer, current, fail, resolve_session, verify_password
+from ..admin import mfa
+from ..core import rate
+from ..core.security import (
+    ABSENT_PASSWORD, ADMIN_PATH, Identity, admin, admin_cookie, bearer, check_admin_source, current, fail,
+    hash_password, lock_identity, needs_upgrade, resolve_session, run_password_work, verify_password,
+)
 from ..core.site import get_site, set_site
-from ..core.util import now_iso
+from ..core.util import digest, now_iso
 from ..models import Session, User, Workspace
 from ..sync.listener import announce
 from ..sync.schema import ZONES
 from .mail import send_mail
+from .notifications import Alerts, Notices, router as notices_router
 from .service import (
-    code_digest, create_reset, create_user, lock_site, open_session, prepare_site, set_password, use_invite, use_reset,
+    code_digest, create_reset, create_user, lock_site, open_session, prepare_site, revoke_access, set_password, use_invite, use_reset,
     workspace_of,
 )
 
 router = APIRouter(prefix="/api/v2", tags=["auth"])
+router.include_router(notices_router)
 log = logging.getLogger("uvicorn.error")
 
 
 @asynccontextmanager
 async def lifespan(app):
-    app.state.throttle = Throttle()
     code = await prepare_site(app.state.db, app.state.settings.setup_code)
     if code:
         print(f"\n时序清单尚未初始化\n初始化码（仅本次启动有效）：{code}\n"
@@ -42,39 +47,21 @@ WINDOW = 900
 PER_ACCOUNT, PER_ACCOUNT_ALL, PER_SOURCE = 10, 50, 100
 
 
-class Throttle:
-    """滑动窗口计数。
-
-    shortcut: 只在进程内计数，多进程各算各的，重启清零。对公网开放的大站点应在反向代理再加一层。
-    来源取连接地址，放在反向代理后面需给 uvicorn 配 FORWARDED_ALLOW_IPS，否则所有人算同一来源。
-    """
-
-    def __init__(self):
-        self._hits: dict[tuple, list[float]] = {}
-
-    def hit(self, key: tuple, limit: int):
-        now = time.monotonic()
-        if len(self._hits) > 10_000:
-            self._hits = {k: v for k, v in self._hits.items() if v[-1] > now - WINDOW}
-        recent = [t for t in self._hits.get(key, ()) if t > now - WINDOW]
-        if len(recent) >= limit:
-            raise HTTPException(429, {"code": "too_many", "message": "尝试次数过多，请稍后再试"},
-                                {"Retry-After": str(int(recent[0] + WINDOW - now) + 1)})
-        self._hits[key] = [*recent, now]
-
-    def clear(self, *keys: tuple):
-        for key in keys:
-            self._hits.pop(key, None)
-
-
-def limit(request: Request, action: str, who: str = ""):
-    """先计数再校验，并发猜测也算在内。返回成功后清除本账号计数的函数。"""
-    throttle, source = request.app.state.throttle, request.client.host if request.client else ""
-    throttle.hit((action, source), PER_SOURCE)
+async def limit(request: Request, action: str, who: str = ""):
+    """验证成功只清除本账号的失败窗口，不清除同一来源的调用次数。"""
+    db, source = request.app.state.db, rate.source(request)
+    limits = {rate.key("auth", action, source): PER_SOURCE}
     if who:
-        throttle.hit((action, who, source), PER_ACCOUNT)
-        throttle.hit((action, who, "*"), PER_ACCOUNT_ALL)
-    return lambda: throttle.clear((action, who, source), (action, who, "*"))
+        limits[rate.key("identity", action, who, source)] = PER_ACCOUNT
+        limits[rate.key("account", action, who)] = PER_ACCOUNT_ALL
+    if wait := await rate.hit(db, action, limits, WINDOW):
+        raise HTTPException(429, {"code": "too_many", "message": "尝试次数过多，请稍后再试"},
+                            {"Retry-After": str(wait)})
+
+    async def passed():
+        await rate.clear(db, list(limits)[1:])
+
+    return passed
 
 
 # —— 请求体 ——
@@ -153,8 +140,9 @@ async def _describe(s, user: User, workspace: Workspace) -> dict:
             "instance_id": site["instance_id"], "site_name": site["site_name"]}
 
 
-async def _sign_in(s, user: User, workspace: Workspace, device: Device) -> dict:
-    return {"token": await open_session(s, user, device.device_id, device.device_name)} | await _describe(s, user, workspace)
+async def _sign_in(s, user: User, workspace: Workspace, device: Device, *, management: bool = False) -> dict:
+    token = await open_session(s, user, device.device_id, device.device_name, management=management)
+    return {"token": token} | await _describe(s, user, workspace)
 
 
 # —— 初始化、注册、登录 ——
@@ -162,7 +150,7 @@ async def _sign_in(s, user: User, workspace: Workspace, device: Device) -> dict:
 
 @router.post("/setup")
 async def setup(body: Setup, request: Request):
-    limit(request, "setup")
+    await limit(request, "setup")
     async with request.app.state.db.write() as s:
         await lock_site(s)
         site = await get_site(s)
@@ -178,7 +166,7 @@ async def setup(body: Setup, request: Request):
 
 @router.post("/auth/register")
 async def register(body: Register, request: Request):
-    limit(request, "register")
+    await limit(request, "register")
     try:
         async with request.app.state.db.write() as s:
             site = await get_site(s)
@@ -196,27 +184,71 @@ async def register(body: Register, request: Request):
         fail(409, "email_taken", "这个邮箱已经注册，请直接登录")
 
 
-# 邮箱不存在时也照样算一次散列，响应时间不透露账号是否存在。
-_ABSENT = f"scrypt${2**14}$8$1${'00' * 16}${'00' * 64}"
-
-
 @router.post("/auth/login")
-async def login(body: Login, request: Request):
-    passed = limit(request, "login", body.email)
+async def login(body: Login, request: Request, notices: Alerts):
+    return await _login(body, request, notices)
+
+
+class AdminLogin(Login):
+    otp: str = Field(default="", max_length=12)
+
+
+@router.post("/admin/session")
+async def admin_login(body: AdminLogin, request: Request, response: Response, notices: Alerts):
+    check_admin_source(request, "login")
+    result = await _login(body, request, notices)
+    response.set_cookie(admin_cookie(request), result["token"], max_age=8 * 3600, path=ADMIN_PATH,
+                        secure=request.app.state.settings.public_url.startswith("https://"), httponly=True, samesite="strict")
+    return {k: result[k] for k in ("user", "site_name", "session_id")}
+
+
+@router.get("/admin/session")
+async def admin_session(request: Request, who: Identity = Depends(admin)):
+    async with request.app.state.db.read() as s:
+        data = await _describe(s, who.user, who.workspace)
+    return {"user": data["user"], "site_name": data["site_name"], "session_id": who.session.id}
+
+
+@router.delete("/admin/session", status_code=204)
+async def admin_logout(request: Request, response: Response, who: Identity = Depends(admin)):
+    await _revoke(request.app.state.db, who.user.id, who.session.id)
+    response.delete_cookie(admin_cookie(request), path=ADMIN_PATH,
+                           secure=request.app.state.settings.public_url.startswith("https://"), httponly=True, samesite="strict")
+
+
+async def _login(body: Login, request: Request, notices: Notices):
+    management = isinstance(body, AdminLogin)
+    passed = await limit(request, "admin-login" if management else "login", body.email)
     db = request.app.state.db
     async with db.read() as s:
         user = (await s.execute(select(User).where(User.email == body.email))).scalar_one_or_none()
-    stored = user.password_hash if user else _ABSENT
-    if not await asyncio.to_thread(verify_password, body.password, stored) or not user:
+    stored = user.password_hash if user else ABSENT_PASSWORD
+    if not await run_password_work(verify_password, body.password, stored) or not user:
         fail(401, "bad_credentials", "邮箱或密码不正确")
+    # 高成本计算在写事务外完成。只有账号和全部登录条件复核通过才写回。
+    upgraded = await run_password_work(hash_password, body.password) if needs_upgrade(stored) else None
     async with db.write() as s:
-        user = await s.get(User, user.id)
-        if user.password_hash != stored:  # 校验期间密码刚被重置
+        user = await s.get(User, user.id, with_for_update=True)
+        if not user or user.password_hash != stored:  # 校验期间密码刚被重置
             fail(401, "bad_credentials", "邮箱或密码不正确")
         if user.role == "disabled":
             fail(403, "disabled", "账号已停用，请联系管理员")
-        result = await _sign_in(s, user, await workspace_of(s, user.id), body)
-    passed()
+        if isinstance(body, AdminLogin):
+            if user.role != "admin":
+                fail(403, "forbidden", "此账号没有管理后台权限")
+            mfa.verify(request.app.state.settings, user, body.otp)
+            # 同一浏览器切换账号时，原管理会话在本次登录成功的事务中一起作废。
+            if previous := request.cookies.get(admin_cookie(request)):
+                await s.execute(update(Session).where(Session.token_hash == digest(previous),
+                                                       Session.admin_verified_at.is_not(None),
+                                                       Session.revoked_at.is_(None)).values(revoked_at=now_iso()))
+        if upgraded:
+            user.password_hash = upgraded
+        await notices.login(s, user, body.device_id, management)
+        result = await _sign_in(s, user, await workspace_of(s, user.id), body, management=management)
+        if management:
+            result["session_id"] = await s.scalar(select(Session.id).where(Session.token_hash == digest(result["token"])))
+    await passed()
     return result
 
 
@@ -248,14 +280,51 @@ async def update_me(body: Profile, request: Request, who: Identity = Depends(cur
 
 
 @router.post("/auth/password", status_code=204)
-async def change_password(body: ChangePassword, request: Request, who: Identity = Depends(current)):
-    passed = limit(request, "password", who.user.id)
-    if not await asyncio.to_thread(verify_password, body.old, who.user.password_hash):
+async def change_password(body: ChangePassword, request: Request, notices: Alerts, who: Identity = Depends(current)):
+    passed = await limit(request, "password", who.user.id)
+    if not await run_password_work(verify_password, body.old, who.user.password_hash):
         fail(400, "bad_password", "原密码不正确")
     state = request.app.state
     async with state.db.write() as s:
-        await set_password(s, await s.get(User, who.user.id), body.new, keep_session=who.session.id)
-    passed()
+        user = await lock_identity(s, who)
+        if user.password_hash != who.user.password_hash:
+            fail(400, "bad_password", "密码已变更，请重试")
+        await set_password(s, user, body.new, keep_session=who.session.id)
+        notices.add(s, user, "password_changed", "你的登录密码已修改，其他设备已退出。请核对仍在使用的 AI 授权。")
+    await passed()
+    await announce(state.db, state.hub, who.workspace.id)
+
+
+class PasswordCheck(BaseModel):
+    password: Secret
+
+
+@router.post("/admin/session/confirm", status_code=204)
+async def admin_confirm(body: PasswordCheck, request: Request, who: Identity = Depends(admin)):
+    passed = await limit(request, "admin-confirm", who.user.id)
+    if not await run_password_work(verify_password, body.password, who.user.password_hash):
+        fail(400, "bad_password", "密码不正确")
+    async with request.app.state.db.write() as s:
+        user = await lock_identity(s, who)
+        if user.role != "admin" or user.password_hash != who.user.password_hash:
+            fail(403, "forbidden", "请重新登录管理后台")
+        session = await s.get(Session, who.session.id)
+        session.admin_confirmed_until = now_iso(minutes=5)
+    await passed()
+
+
+@router.post("/auth/revoke-all", status_code=204)
+async def revoke_all(body: PasswordCheck, request: Request, who: Identity = Depends(current)):
+    passed = await limit(request, "password", who.user.id)
+    if not await run_password_work(verify_password, body.password, who.user.password_hash):
+        fail(400, "bad_password", "密码不正确")
+    state = request.app.state
+    async with state.db.write() as s:
+        user = await lock_identity(s, who)
+        if user.password_hash != who.user.password_hash:
+            fail(400, "bad_password", "密码已变更，请重试")
+        await revoke_access(s, [user.id], keep_session=who.session.id)
+    await passed()
     await announce(state.db, state.hub, who.workspace.id)
 
 
@@ -294,21 +363,22 @@ def _need_mail(request: Request):
 
 
 @router.post("/auth/reset", status_code=204)
-async def reset(body: Reset, request: Request):
-    limit(request, "reset", body.email)
+async def reset(body: Reset, request: Request, notices: Alerts):
+    await limit(request, "reset", body.email)
     state = request.app.state
     async with state.db.write() as s:
-        user = (await s.execute(select(User).where(User.email == body.email))).scalar_one_or_none()
+        user = (await s.execute(select(User).where(User.email == body.email).with_for_update())).scalar_one_or_none()
         if not user or not await use_reset(s, user.id, body.code, "admin", "email"):
             fail(400, "code_invalid", "重置码无效、已使用或已过期")
         await set_password(s, user, body.password)
+        notices.add(s, user, "password_reset", "你的登录密码已重置，原登录会话与 AI 授权均已撤销。")
         workspace_id = (await workspace_of(s, user.id)).id
     await announce(state.db, state.hub, workspace_id)
 
 
 async def _mail_reset(db, settings, email: str):
     async with db.write() as s:
-        user = (await s.execute(select(User).where(User.email == email))).scalar_one_or_none()
+        user = await s.scalar(select(User).where(User.email == email).with_for_update())
         if not user or not user.email_verified or user.role == "disabled":
             return
         code = await create_reset(s, user, "email")
@@ -323,7 +393,7 @@ async def _mail_reset(db, settings, email: str):
 @router.post("/auth/forgot", status_code=204)
 async def forgot(body: Forgot, request: Request, later: BackgroundTasks):
     """查账号和发信都在响应之后做，内容与耗时都不透露邮箱是否存在。"""
-    limit(request, "forgot", body.email)
+    await limit(request, "forgot", body.email)
     _need_mail(request)
     later.add_task(_mail_reset, request.app.state.db, request.app.state.settings, body.email)
 
@@ -331,17 +401,19 @@ async def forgot(body: Forgot, request: Request, later: BackgroundTasks):
 @router.post("/auth/verify-email")
 async def verify_email(body: VerifyEmail, request: Request, who: Identity = Depends(current)):
     """不带 code 时发送确认码，带 code 时确认。"""
-    limit(request, "verify", who.user.id)
+    await limit(request, "verify", who.user.id)
     db, settings = request.app.state.db, request.app.state.settings
     if body.code:
         async with db.write() as s:
-            if not await use_reset(s, who.user.id, body.code, "verify"):
+            user = await lock_identity(s, who)
+            if not await use_reset(s, user.id, body.code, "verify"):
                 fail(400, "code_invalid", "确认码无效、已使用或已过期")
-            (await s.get(User, who.user.id)).email_verified = True
+            user.email_verified = True
         return {"email_verified": True}
     _need_mail(request)
     async with db.write() as s:
-        code = await create_reset(s, who.user, "verify")
+        user = await lock_identity(s, who)
+        code = await create_reset(s, user, "verify")
     try:
         await asyncio.to_thread(send_mail, settings, who.user.email, "确认邮箱", f"确认码：{code}\n\n一小时内有效。\n")
     except OSError as e:

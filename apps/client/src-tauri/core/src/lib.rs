@@ -1,5 +1,6 @@
 //! 安装版的本机存储、同步和提醒计划。不依赖 Tauri，可以脱离界面测试。
 mod engine;
+mod image;
 mod model;
 mod net;
 mod plan;
@@ -25,6 +26,9 @@ pub trait Host: Send + Sync + 'static {
     fn schedule(&self, plan: &[Reminder]);
     /// 桌面小组件显示的内容可能变了。用得上的平台才调用 content 读取，格式见 Store::widget。
     fn widget(&self, _content: &dyn Fn() -> Option<Value>) {}
+    /// 小组件有未落库的编辑时拒绝退出。获准后暂停新勾选，直到退出事务结束。
+    fn begin_logout(&self) -> Result<bool, String> { Ok(true) }
+    fn end_logout(&self, _ws: &str, _committed: bool) -> Result<(), String> { Ok(()) }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -55,6 +59,8 @@ impl From<serde_json::Error> for CallError { fn from(e: serde_json::Error) -> Se
 
 struct Inner {
     store: Mutex<Store>,
+    // 退出时不能同时换令牌，或在清理后送达上一次登录的小组件内容。
+    session: Mutex<()>,
     host: Box<dyn Host>,
     emit: Emit,
     http: reqwest::Client,
@@ -71,13 +77,14 @@ impl Inner {
 
     fn workspaces(&self) -> Res<Vec<Info>> {
         let mut all = self.store().workspaces()?;
-        for w in all.iter_mut().filter(|w| w.kind == "account") {
+        for w in all.iter_mut().filter(|w| w.kind == "account" && w.auth != "locked") {
             // 读不到令牌时工作区和待发队列照常可用，只是暂时不能同步。
             w.token = self.secret(&w.key).unwrap_or_else(|e| { self.report(&e); None });
         }
         Ok(all)
     }
     fn save_workspace(&self, info: &Info) -> Res<()> {
+        let _guard = self.session.lock().unwrap();
         let secret = || match info.kind.as_str() {
             "account" => self.host.set_secret(&info.key, info.token.as_deref()).map_err(|e| fail("secret", &e)),
             _ => Ok(()),
@@ -90,7 +97,7 @@ impl Inner {
         if token.is_some() && self.secret(ws)? != token { return Ok(()) }
         let mut store = self.store();
         match store.registered(ws)? {
-            Some(info) if info.auth != auth => store.save(&Info { auth: auth.into(), ..info }),
+            Some(info) if info.auth != "locked" && info.auth != auth => store.save(&Info { auth: auth.into(), ..info }),
             _ => Ok(()),
         }
     }
@@ -128,7 +135,7 @@ impl Core {
         let (plans, inbox) = mpsc::channel::<Vec<Reminder>>();
         let (touched, touches) = mpsc::channel::<()>();
         let inner = Arc::new(Inner {
-            store: Mutex::new(Store::open(dir, emit.clone(), plans, touched)?), host, emit, http: net::client()?, requests: Mutex::default(), engine: Mutex::default(),
+            session: Mutex::new(()), store: Mutex::new(Store::open(dir, emit.clone(), plans, touched)?), host, emit, http: net::client()?, requests: Mutex::default(), engine: Mutex::default(),
         });
         // 系统排程可能较慢，放到单独的线程，保存任务不用等它。积压时只交最新一份。
         let weak = Arc::downgrade(&inner);
@@ -142,6 +149,7 @@ impl Core {
             std::thread::sleep(std::time::Duration::from_millis(100)); // 连续改动合成一次
             touches.try_iter().for_each(drop);
             let Some(inner) = weak.upgrade() else { return };
+            let _guard = inner.session.lock().unwrap();
             inner.host.widget(&|| { let read = inner.store().widget(); read.map_err(|e| inner.report(&e)).ok() });
         })?;
         let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(2).thread_name("tempolist-sync").enable_all().build()?;
@@ -157,6 +165,10 @@ impl Core {
         let a = &mut args;
         let core = &self.inner;
         if cmd == "http" { return self.http(args).await }
+        if cmd == "image" {
+            let http = core.http.clone();
+            return self.rt().spawn(image::request(http, args)).await.map_err(|_| fail("aborted", "图片请求已取消"))?
+        }
         // 其余命令只读写本机，很快返回。
         let done = |r: Res<()>| r.map(|_| Value::Null);
         match cmd {
@@ -174,6 +186,36 @@ impl Core {
             "workspaces" => Ok(serde_json::to_value(core.workspaces()?)?),
             "save_workspace" => done(core.save_workspace(&arg(a, "info")?)),
             "set_auth" => done(core.set_auth(&arg::<String>(a, "ws")?, arg(a, "token")?, &arg::<String>(a, "auth")?)),
+            "save_timezone" => {
+                let ws: String = arg(a, "ws")?;
+                let token: Option<String> = arg(a, "token")?;
+                if token.is_some() && core.secret(&ws)? == token {
+                    let mut store = core.store();
+                    if let Some(info) = store.registered(&ws)?.filter(|w| w.auth != "locked") {
+                        store.save(&Info { timezone: arg(a, "timezone")?, ..info })?;
+                    }
+                }
+                Ok(Value::Null)
+            }
+            "logout_workspace" => {
+                let ws: String = arg(a, "ws")?;
+                let token: Option<String> = arg(a, "token")?;
+                let clear = arg(a, "clear")?;
+                let _guard = core.session.lock().unwrap();
+                if token.is_none() || core.secret(&ws)? != token {
+                    return Err(fail("session_changed", "登录状态已变化，请重新打开账号设置"))
+                }
+                if !core.host.begin_logout().map_err(|e| fail("unsynced", &e))? {
+                    return Err(fail("unsynced", "小组件的勾选尚未保存，请稍后再退出"))
+                }
+                let result = core.store().logout(&ws, clear);
+                if let Err(e) = core.host.end_logout(&ws, result.is_ok()) { core.report(&fail("widget", &e)) }
+                result?;
+                self.stop(|e| e.ws == ws);
+                // 即使系统密钥库临时不可写，也不能让残留令牌重新打开已经锁定的缓存。
+                if let Err(e) = core.host.set_secret(&ws, None) { core.report(&fail("secret", &e)) }
+                Ok(Value::Null)
+            }
             "active" => Ok(json!(core.store().active)),
             "activate" => {
                 let key: Option<String> = arg(a, "key")?;
@@ -188,6 +230,7 @@ impl Core {
     }
     fn workspace(&self, cmd: &str, ws: &str, a: &mut Value) -> Res<Value> {
         let core = &self.inner;
+        if matches!(cmd, "meta" | "set_meta" | "conflicts" | "start") { core.store().info(ws)?; }
         let queue = match cmd {
             "sync_now" => { if let Some(e) = core.engine(ws) { e.sync_now() } return Ok(Value::Null) }
             "close" => { core.store().close_repo(ws); return Ok(Value::Null) }

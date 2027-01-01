@@ -14,6 +14,7 @@ export interface CallError { code: string; message: string; status: number }
 export type CoreEvent =
   | { type: 'changes'; ws: string; from: string | null; rev: number; changes: Change[]; more: boolean } // from 为提交编号，null 表示来自同步
   | { type: 'queue'; ws: string }
+  | { type: 'logout'; ws: string }
   | { type: 'status'; engine: string; status: unknown }
   | { type: 'error'; message: string }
 
@@ -31,7 +32,7 @@ export async function send<T>(cmd: string, args: object = {}): Promise<T> {
   }).then(() => invoke('call', { cmd: 'attach', args: {} })))
   return invoke<T>('call', { cmd, args })
 }
-const RULES = ['too_many', 'migrated', 'secret'] // 这几种的说明可以直接给用户看
+const RULES = ['too_many', 'migrated', 'secret', 'locked', 'unsynced', 'session_changed'] // 这几种的说明可以直接给用户看
 let tail: Promise<unknown> = Promise.resolve()
 /** 依次执行。Tauri 不保证先发出的调用先处理，而后一次改动常依赖前一次。 */
 export function call<T = void>(cmd: string, args?: object): Promise<T> {
@@ -44,6 +45,13 @@ export function call<T = void>(cmd: string, args?: object): Promise<T> {
 
 export const listWorkspaces = (): Promise<WorkspaceInfo[]> => call('workspaces')
 export const saveWorkspace = (info: WorkspaceInfo): Promise<void> => call('save_workspace', { info })
+export async function logoutWorkspace(info: WorkspaceInfo, clear: boolean): Promise<void> {
+  await call('logout_workspace', { ws: info.key, token: info.token, clear })
+  // 核心已锁定数据库，界面持有的旧副本也要失效，即使马上又登录同一个账号。
+  listeners.forEach(l => l({ type: 'logout', ws: info.key }))
+}
+export const saveTimezone = (info: WorkspaceInfo, timezone: string): Promise<void> =>
+  call('save_timezone', { ws: info.key, token: info.token, timezone })
 export const getActiveKey = (): Promise<string | null> => call('active')
 export const setActiveKey = (key: string | null): Promise<void> => call('activate', { key })
 export const deviceId = (): Promise<string> => call('device_id')
@@ -79,11 +87,13 @@ class NativeRepo implements SyncRepo {
   private parts: Change[] = []
   private last: Promise<unknown> = Promise.resolve()
   private closed = false
+  private locked = false
 
   constructor(readonly info: WorkspaceInfo, private view: State, private rev: number, private release: () => void) {}
 
   /** 变化一律以事件送达，自己的提交也不例外。事件先后有保证，与调用的返回之间则没有，混用会让旧值盖掉新值。 */
   on(e: CoreEvent): void {
+    if (e.type === 'logout' && e.ws === this.info.key) this.locked = true
     if (e.type === 'queue' && e.ws === this.info.key) this.queueListeners.forEach((l) => l())
     if (e.type !== 'changes' || e.ws !== this.info.key || e.rev <= this.rev) return // 打开时读到的内容已包含更早的变化
     this.parts.push(...e.changes)
@@ -97,10 +107,14 @@ class NativeRepo implements SyncRepo {
     else if (changes.length) this.listeners.forEach((l) => l(changes))
   }
   private call<T = void>(cmd: string, args: object = {}): Promise<T> {
+    if (this.locked) return Promise.reject(new RuleError('locked', '该工作区已锁定，请重新登录'))
     return this.closed ? Promise.reject(new Error('工作区已关闭')) : call<T>(cmd, { ws: this.info.key, ...args })
   }
 
-  async load(): Promise<State> { return this.view }
+  async load(): Promise<State> {
+    if (this.locked) throw new RuleError('locked', '该工作区已锁定，请重新登录')
+    return this.view
+  }
   commit(mutations: Mutation[]): Promise<Change[]> {
     const id = newId()
     const changes = new Promise<Change[]>((resolve) => this.waiting.set(id, resolve))

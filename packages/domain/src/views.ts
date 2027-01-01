@@ -11,11 +11,15 @@ export const isActive = (t: Task): boolean => t.status === 'todo' && !t.deleted_
 export const scopeId = (scope: Scope): string => scope.slice(scope.indexOf(':') + 1)
 export const isStatusScope = (scope: Scope): boolean => scope === 'done' || scope === 'abandoned' || scope === 'trash'
 
+function covers(t: Task, day: string): boolean {
+  return !!t.due_date && t.due_date <= day && (t.end_date ?? t.due_date) >= day
+}
+
 export function matches(t: Task, c: Criteria, today: string): boolean {
   return (c.list_id === null || (c.list_id === 'inbox' ? t.list_id === null : t.list_id === c.list_id))
     && (c.tag_id === null || t.tag_ids.includes(c.tag_id))
     && (c.priority === null || t.priority === c.priority)
-    && (c.date === null || t.due_date === addDays(today, c.date === 'today' ? 0 : 1))
+    && (c.date === null || covers(t, addDays(today, c.date === 'today' ? 0 : 1)))
 }
 export function inScope(s: State, t: Task, scope: Scope, today: string): boolean {
   if (scope === 'trash') return !!t.deleted_at
@@ -25,9 +29,9 @@ export function inScope(s: State, t: Task, scope: Scope, today: string): boolean
   if (t.status === 'abandoned') return false
   if (scope === 'all') return true
   if (scope === 'inbox') return !t.list_id
-  if (scope === 'today') return t.due_date === today || (t.status === 'todo' && !!t.due_date && t.due_date < today)
-  if (scope === 'tomorrow') return t.due_date === addDays(today, 1)
-  if (scope === 'week') return !!t.due_date && t.due_date >= today && t.due_date <= addDays(today, 6)
+  if (scope === 'today') return covers(t, today) || (t.status === 'todo' && !!t.due_date && t.due_date < today)
+  if (scope === 'tomorrow') return covers(t, addDays(today, 1))
+  if (scope === 'week') return !!t.due_date && (t.end_date ?? t.due_date) >= today && t.due_date <= addDays(today, 6)
   const id = scopeId(scope)
   if (scope.startsWith('list:')) return t.list_id === id
   if (scope.startsWith('tag:')) return t.tag_ids.includes(id)
@@ -52,7 +56,7 @@ const byText = (a: string | null, b: string | null) => (a ?? 'z').localeCompare(
 const bySort: Record<SortBy, (a: Task, b: Task) => number> = {
   default: () => 0,
   priority: (a, b) => b.priority - a.priority,
-  date: (a, b) => byText(a.due_date, b.due_date) || byText(a.start_time, b.start_time),
+  date: (a, b) => byText(a.due_date, b.due_date) || byText(a.start_time ?? '00:00', b.start_time ?? '00:00'),
   created: (a, b) => b.created_at.localeCompare(a.created_at),
   title: (a, b) => a.title.localeCompare(b.title, 'zh'),
 }
@@ -67,7 +71,7 @@ export function groupTasks(s: State, tasks: Task[], by: GroupBy, scope: Scope, t
     let kind: Group['kind'] = 'none'
     let value: Group['value'] = null
     if (t.is_pinned) kind = 'pinned'
-    else if (scope === 'today' && t.due_date && t.due_date < today) kind = 'overdue'
+    else if (scope === 'today' && t.due_date && (t.end_date ?? t.due_date) < today) kind = 'overdue'
     else if (scope === 'week' || by === 'date') [kind, value] = ['date', t.due_date]
     else if (by === 'priority') [kind, value] = ['priority', t.priority]
     else if (by === 'tag') [kind, value] = ['tag', [...t.tag_ids].sort((a, b) => tagOrder(a) - tagOrder(b) || a.localeCompare(b))[0] ?? null]

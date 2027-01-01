@@ -6,20 +6,15 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import func, select, update
 
+from app.core import rate
 from app.core.site import TOOLS_READ, TOOLS_WRITE, set_site
 from app.core.util import now_iso
-from app.mcp import protocol
 from app.models import ChangeLog, Credential, McpCallLog, PairingCode, Task, User, Workspace
 
 from .conftest import create, patch, pull, send
 
 ALL = TOOLS_READ + TOOLS_WRITE
 MODERN = "2026-07-28"
-
-
-@pytest.fixture(autouse=True)
-def fresh_window():
-    protocol.HITS.clear()
 
 
 async def set_user(app, user, **values):
@@ -390,7 +385,7 @@ async def test_rate_limit_blocks_before_writing(http, make_user, app, monkeypatc
     ta, tb = (await grant(a))["token"], (await grant(b))["token"]
     await configure(app, rate_limit=2)
     now = [1000.0]
-    monkeypatch.setattr(protocol, "monotonic", lambda: now[0])
+    monkeypatch.setattr(rate, "time", lambda: now[0])
     assert (await call(http, ta, "create_task", title="一"))[0]
     now[0] += 20
     assert (await call(http, ta, "create_task", title="二"))[0]
@@ -496,3 +491,20 @@ async def test_call_log_has_no_content(http, make_user, app):  # AI-08
     older = (await a.client.get("/api/v2/ai/calls", params={"before": body["items"][0]["id"]})).json()["items"]
     assert len(older) == 5
     assert (await b.client.get("/api/v2/ai/calls")).json()["items"] == []
+
+
+async def test_cross_day_calendar_query(http, make_user):
+    user = await make_user()
+    t = (await grant(user))["token"]
+    ok, created = await call(http, t, "create_task", title="跨年", due_date="2026-12-31", end_date="2027-01-02",
+                             start_time="23:00", end_time="01:00")
+    assert ok and created["task"]["end_date"] == "2027-01-02"
+    id = created["task"]["id"]
+    for day, count in [("2026-12-30", 0), ("2026-12-31", 1), ("2027-01-01", 1), ("2027-01-02", 1), ("2027-01-03", 0)]:
+        for tool, params in [("calendar_tasks", {"date_from": day, "date_to": day}), ("list_tasks", {"due_from": day, "due_to": day})]:
+            ok, page = await call(http, t, tool, **params)
+            assert ok and page["total"] == count
+    ok, changed = await call(http, t, "update_task", id=id, due_date="2027-01-01", start_time="19:00")
+    assert ok and changed["task"]["end_date"] == "2027-01-02" and changed["task"]["end_time"] == "21:00"
+    ok, cleared = await call(http, t, "update_task", id=id, due_date=None)
+    assert ok and cleared["task"]["end_date"] is None

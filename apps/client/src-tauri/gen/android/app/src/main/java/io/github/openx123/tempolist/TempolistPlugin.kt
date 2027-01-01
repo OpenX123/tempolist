@@ -40,6 +40,7 @@ import kotlin.concurrent.thread
 @InvokeArg class ListenArgs { lateinit var channel: Channel }
 @InvokeArg class PlanArgs { lateinit var plan: String }
 @InvokeArg class WidgetArgs { lateinit var content: String }
+@InvokeArg class LogoutArgs { lateinit var key: String; var committed = false }
 @InvokeArg class SecretArgs { lateinit var key: String; var value: String? = null }
 @InvokeArg class UrlArgs { lateinit var url: String }
 @InvokeArg class SettingsArgs { lateinit var kind: String }
@@ -147,6 +148,12 @@ class TempolistPlugin(private val activity: Activity) : Plugin(activity) {
 
   @Command fun schedule(invoke: Invoke) {
     Reminders.replace(context, invoke.parseArgs(PlanArgs::class.java).plan)
+    invoke.resolve()
+  }
+  @Command fun beginLogout(invoke: Invoke) = invoke.resolve(JSObject().apply { put("ready", Widgets.beginLogout(context)) })
+  @Command fun endLogout(invoke: Invoke) {
+    val args = invoke.parseArgs(LogoutArgs::class.java)
+    Widgets.endLogout(context, args.key, args.committed)
     invoke.resolve()
   }
   @Command fun widget(invoke: Invoke) {
