@@ -1,20 +1,22 @@
 # 在仓库根目录构建：docker build -f deploy/Dockerfile .
-FROM node:24-alpine AS web
+FROM cgr.dev/chainguard/wolfi-base@sha256:b21adfae7b9dbb0d111b082ad484b38ec007d86b3bdc5b67b2bdeafbeebb82d1 AS web
 WORKDIR /srv
-RUN npm install -g pnpm@12.30.1
+RUN apk add --no-cache nodejs-24
+ADD --checksum=sha256:0045ff5d89d8c9f0318cf50bf96618817ec78f4a6c1213f5570a714c347f8488 https://registry.npmjs.org/pnpm/-/pnpm-12.31.0.tgz /tmp/pnpm.tgz
+RUN mkdir -p /opt/pnpm && tar -xzf /tmp/pnpm.tgz --strip-components=1 -C /opt/pnpm && chmod +x /opt/pnpm/bin/pnpm.mjs && ln -s /opt/pnpm/bin/pnpm.mjs /usr/bin/pnpm
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json ./
 COPY apps ./apps
 COPY packages ./packages
 RUN pnpm install --frozen-lockfile && pnpm build
 
-FROM python:3.12-slim-bookworm AS deps
+FROM cgr.dev/chainguard/wolfi-base@sha256:b21adfae7b9dbb0d111b082ad484b38ec007d86b3bdc5b67b2bdeafbeebb82d1 AS deps
 WORKDIR /srv/server
-RUN pip install --no-cache-dir uv==0.13.8
+RUN apk add --no-cache python-3.12 uv
 COPY server/pyproject.toml server/uv.lock ./
-RUN uv sync --frozen --no-dev --python /usr/local/bin/python3
+RUN uv sync --frozen --no-dev --python /usr/bin/python3.12
 
-FROM python:3.12-slim-bookworm
-RUN useradd --uid 10001 --no-create-home app && install -d -o app -m 700 /data
+FROM cgr.dev/chainguard/wolfi-base@sha256:b21adfae7b9dbb0d111b082ad484b38ec007d86b3bdc5b67b2bdeafbeebb82d1
+RUN apk add --no-cache python-3.12 && adduser -D -H -u 10001 app && install -d -o app -m 700 /data
 WORKDIR /srv/server
 COPY --from=deps /srv/server/.venv ./.venv
 COPY server/alembic.ini ./

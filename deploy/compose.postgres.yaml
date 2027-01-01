@@ -8,7 +8,10 @@ services:
       DATABASE_URL: ${DATABASE_URL:-postgresql://tempolist:${POSTGRES_PASSWORD}@postgres:5432/tempolist}
 
   postgres:
-    image: postgres:17-alpine
+    image: tempolist-postgres:17-local
+    build:
+      context: .
+      dockerfile: postgres.Dockerfile
     cpus: ${POSTGRES_CPUS:-2}
     mem_limit: ${POSTGRES_MEMORY:-1g}
     pids_limit: 256

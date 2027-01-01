@@ -70,12 +70,13 @@ def check(containers, deploy):
             return blocked
 
         # 构建阶段的基础镜像也需要检查。运行镜像始终按本地 Compose 实际选用的版本检查。
-        bases = {line.split()[1] for line in (HERE / "Dockerfile").read_text().splitlines() if line.startswith("FROM ")}
+        bases = {line.split()[1] for source in ("Dockerfile", "caddy.Dockerfile")
+                 for line in (HERE / source).read_text().splitlines() if line.startswith("FROM ")}
         for base in sorted(bases):
             blocked += scan("image", base, work, "--image-src", "docker,remote")
         if blocked and deploy:
             return blocked
-        docker("compose", "build", "app")
+        docker("compose", "build", "--pull")
         docker("compose", "pull", "--ignore-buildable", "--policy", "missing")
         checked = images()
         for name in checked:

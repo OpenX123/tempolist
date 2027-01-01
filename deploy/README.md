@@ -23,10 +23,14 @@ PostgreSQL 部署的后续命令都要带上同样两个 `-f`，可以先执行 
 
 ## 发布前依赖检查
 
+应用和网关使用固定摘要的 Wolfi 基础镜像。构建时需要访问 Chainguard 软件源、npm、PyPI 和 Go 模块代理。网关从 Caddy 源码构建，保留原 Caddyfile、证书卷和配置卷。PostgreSQL 继续使用官方 17 Alpine 镜像的数据目录和初始化脚本，在构建时更新系统包并使用 Alpine 的 su-exec 切换数据库用户。更换镜像前先做备份，已有数据库不要重新初始化。
+
+若旧构建缓存仍包含已修复的系统包，先在相同 Compose 配置下执行 `docker compose build --no-cache --pull` 再复检。更新固定摘要时，重新核对各架构的构建、镜像扫描和旧数据卷读写。
+
 [检查程序](security_gate.py) 使用 Trivy，持续集成已固定 0.77.0 并核对下载摘要。发布主机也建议安装同版。运行时需能下载公开公告库。依赖清单在本地比对，检查不会自动改写锁文件或升级依赖。
 
 - `python3 security_gate.py` 检查 pnpm、uv、Cargo 三份锁文件。桌面和 Android 发布脚本会在处理安装包前调用它。发布机应使用与安装包相同的源码和锁文件。
-- `python3 security_gate.py --containers` 另检查构建基础镜像，构建应用、拉取缺少的配套镜像并检查当前 Compose 选中的本地镜像。会更新本地构建标签，不启动服务。
+- `python3 security_gate.py --containers` 另检查构建基础镜像，构建应用、网关和已启用的数据库镜像，再检查当前 Compose 选中的全部本地镜像。会更新本地构建标签，不启动服务。
 - `python3 security_gate.py --deploy` 在检查通过后复核镜像编号，启动时禁止重新构建或拉取镜像。直接运行原始 Compose 命令不会触发这项检查。
 - HIGH 或 CRITICAL 返回非零并阻止发布，未识别任一锁文件、无法读取镜像或检查程序出错也会中止。较低等级及未定级的公告供人工核实。修复后更新对应依赖、复测并重新检查。
 

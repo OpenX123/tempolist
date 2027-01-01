@@ -19,7 +19,7 @@ class GateTest(unittest.TestCase):
         self.locks = [inventory("pnpm", "pnpm-lock.yaml"), inventory("uv", "server/uv.lock"),
                       inventory("cargo", "apps/client/src-tauri/Cargo.lock")]
         self.actions = []
-        self.images = ["tempolist:latest", "caddy:2-alpine", "postgres:17-alpine"]
+        self.images = ["tempolist:latest", "tempolist-caddy:local", "tempolist-postgres:17-local"]
         self.high = None
         self.retag = False
         self.fail = False
@@ -67,15 +67,20 @@ class GateTest(unittest.TestCase):
                 self.assertFalse(any("up" in a for a in self.actions))
 
     def test_image_block_and_check_only(self):
-        self.high = "caddy:2-alpine"
-        self.assertNotEqual(self.execute("--deploy"), 0)
-        self.assertFalse(any("up" in a for a in self.actions))
+        for name in self.images:
+            with self.subTest(image=name):
+                self.actions.clear()
+                self.high = name
+                self.assertNotEqual(self.execute("--deploy"), 0)
+                self.assertFalse(any("up" in a for a in self.actions))
+        self.actions.clear()
         self.high = None
         self.assertEqual(self.execute("--containers"), 0)
         self.assertFalse(any("up" in a for a in self.actions))
         checked = {a[-1] for a in self.actions if a[:2] == ["trivy", "image"]}
         self.assertTrue(set(self.images) <= checked)
-        self.assertIn("node:24-alpine", checked)
+        self.assertTrue(any(name.startswith("cgr.dev/chainguard/wolfi-base@sha256:") for name in checked))
+        self.assertIn(["docker", "compose", "build", "--pull"], self.actions)
 
     def test_only_checked_images_can_be_started(self):
         self.assertEqual(self.execute("--deploy"), 0)

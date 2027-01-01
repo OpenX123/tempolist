@@ -33,7 +33,10 @@ services:
     volumes: ["data:/data"]
 
   caddy:
-    image: caddy:2-alpine
+    image: tempolist-caddy:local
+    build:
+      context: .
+      dockerfile: caddy.Dockerfile
     cpus: ${CADDY_CPUS:-1}
     mem_limit: ${CADDY_MEMORY:-256m}
     pids_limit: 128
